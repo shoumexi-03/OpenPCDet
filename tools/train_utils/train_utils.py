@@ -142,8 +142,6 @@ def train_one_epoch(model, optimizer, train_loader, model_func, lr_scheduler, ac
                 logger.info(f'Save latest model to {ckpt_name}')
                 ckpt_save_cnt += 1
 
-            # forを抜ける
-            break
                 
     if rank == 0:
         pbar.close()
@@ -212,9 +210,6 @@ def train_model(model, optimizer, train_loader, model_func, lr_scheduler, optim_
                 save_checkpoint(
                     checkpoint_state(model, optimizer, trained_epoch, accumulated_iter), filename=ckpt_name,
                 )
-
-            # forを抜ける
-            break
 
 
 def model_state_to_cpu(model_state):

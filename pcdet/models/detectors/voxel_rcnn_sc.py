@@ -17,7 +17,7 @@ import struct
 # from pycuda.compiler import SourceModule
 
 elements = [["x_conv1", "batch_size"], ["x_conv2", "batch_size"], ["x_conv2", "x_conv3", "batch_size"], ["x_conv2", "x_conv3", "x_conv4", "batch_size"]]
-SPLITTING_POINT = 0
+SPLITTING_POINT = 1
 
 
 @cuda.jit
@@ -531,9 +531,65 @@ class VoxelRCNN_SC_Edge(Detector3DTemplate):
         new_batch_dict = {}
         for element in elements[SPLITTING_POINT]:
             new_batch_dict[element] = batch_dict[element]
+            if element != "batch_size":
+                print(element)
+                print(batch_dict[element])
+                # print(batch_dict[element].size())
 
         for key in new_batch_dict.keys():
             print(key)        
+
+        attributes = [
+            "features",
+            "indices",
+            "spatial_shape",
+            "batch_size",
+            "grid",
+            "voxel_num",
+            "indice_dict",
+            "benchmark",
+            "benchmark_record",
+            "thrust_allocator",
+            "_timer",
+            "force_algo",
+            "int8_scale"
+        ]
+        # for  in new_batch_dict["x_conv1"]:
+        # for attr in attributes:
+        #     value = getattr(new_batch_dict["x_conv1"], attr, None)  # 属性が存在しない場合はNoneを返す
+        #     print(f"\n{attr.capitalize()}:")
+        #     print(value)
+        print("features:")
+        print(new_batch_dict["x_conv2"].features.size())
+        features = new_batch_dict["x_conv2"].features.cpu().numpy().tolist()
+        # print(features.shape())
+        print(features[0])
+        print(type(features[0][0]))
+        print(np.array(features[0][0]).dtype)
+
+        print("indices:")
+        print(new_batch_dict["x_conv2"].indices.size())
+        indices = new_batch_dict["x_conv2"].indices.cpu().numpy().tolist()
+        # print(indices.shape())
+        print(indices[0])
+        print(type(indices[0][0]))
+        print(np.array(indices[0][0]).dtype)
+
+        print("spatial_shape:")
+        spatial_shape = new_batch_dict["x_conv2"].spatial_shape
+        print(spatial_shape)
+        print(type(spatial_shape))
+        print(type(spatial_shape[0]))
+        print(spatial_shape[0].bit_length())
+        print(np.array(spatial_shape).dtype)
+
+        print("batch_size:")
+        batch_size = new_batch_dict["x_conv2"].batch_size
+        print(batch_size)
+        print(type(batch_size))
+        print(batch_size.bit_length())
+        print(np.array(batch_size).dtype)
+
         data_pkl = pickle.dumps(new_batch_dict)
         print("data_pkl: {}".format(data_pkl.__sizeof__()))
         pkl_size = data_pkl.__sizeof__()

@@ -168,7 +168,7 @@ def main():
             # )
             visualize_point_cloud(data_dict['points'][:, 1:], ref_boxes=pred_dicts[0]['pred_boxes'],
                                   ref_scores=pred_dicts[0]['pred_scores'], ref_labels=pred_dicts[0]['pred_labels'],
-                                  point_size=2.0)
+                                  point_size=3.0)
 
             if not OPEN3D_FLAG:
                 mlab.show(stop=True)

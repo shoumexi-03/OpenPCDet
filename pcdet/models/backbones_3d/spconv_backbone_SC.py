@@ -113,15 +113,15 @@ class VoxelBackBone8x_Edge(nn.Module):
 
         x_conv1 = self.conv1(x)
 
-        # batch_dictにx_conv1を追加
-        batch_dict['x_conv1'] = x_conv1
-        return batch_dict
+        # # batch_dictにx_conv1を追加
+        # batch_dict['x_conv1'] = x_conv1
+        # return batch_dict
 
         x_conv2 = self.conv2(x_conv1)
 
-        # # batch_dictにx_conv2を追加
-        # batch_dict['x_conv2'] = x_conv2
-        # return batch_dict
+        # batch_dictにx_conv2を追加
+        batch_dict['x_conv2'] = x_conv2
+        return batch_dict
 
         x_conv3 = self.conv3(x_conv2)
 

@@ -3,7 +3,7 @@ import glob
 from pathlib import Path
 
 try:
-    import open3d
+    import open3d as o3d
     from visual_utils import open3d_vis_utils as V
     OPEN3D_FLAG = True
 except:
@@ -95,6 +95,71 @@ def parse_config():
 
     return args, cfg
 
+def visualize_point_cloud(points, ref_boxes=None, ref_scores=None, ref_labels=None, point_size=1.0):
+    # Torch tensor を NumPy 配列に変換
+    if isinstance(points, torch.Tensor):
+        points = points.cpu().numpy()
+
+    # refも同様に変換
+    if ref_boxes is not None and isinstance(ref_boxes, torch.Tensor):
+        ref_boxes = ref_boxes.cpu().numpy()
+    if ref_scores is not None and isinstance(ref_scores, torch.Tensor):
+        ref_scores = ref_scores.cpu().numpy()
+    if ref_labels is not None and isinstance(ref_labels, torch.Tensor):
+        ref_labels = ref_labels.cpu().numpy()
+
+    # 最初の3つの要素を取り出す
+    points = points[:, :3]
+
+    # Create Open3D point cloud object
+    pcd = o3d.geometry.PointCloud()
+    pcd.points = o3d.utility.Vector3dVector(points)
+    
+    # Create a visualizer
+    vis = o3d.visualization.Visualizer()
+    vis.create_window()
+
+    # Set point color to white
+    colors = np.ones_like(points)  # Create an array of ones with the same shape as points
+    pcd.colors = o3d.utility.Vector3dVector(colors)
+    
+    # Add point cloud to the visualizer
+    vis.add_geometry(pcd)
+    
+    # Set point size
+    render_option = vis.get_render_option()
+    render_option.point_size = point_size
+    render_option.background_color = np.array([0, 0, 0])  # 背景色を黒に設定
+
+    # Define colors based on ref_labels
+    label_to_color = {
+        0: [1, 0, 0],  # Red
+        1: [0, 1, 0],  # Green
+        2: [0, 0, 1],  # Blue
+        # Add more colors as needed
+    }
+    
+    # Add boxes if provided
+    if ref_boxes is not None and ref_labels is not None:
+        for box, label in zip(ref_boxes, ref_labels):
+            # Extract the box parameters
+            center = box[:3]
+            size = box[3:6]
+            rotation = box[6]
+
+            # Create an oriented bounding box
+            obb = o3d.geometry.OrientedBoundingBox(center, np.eye(3), size)
+            obb.rotate(o3d.geometry.get_rotation_matrix_from_xyz((0, 0, rotation)))
+            obb.color = label_to_color.get(label, [1, 1, 1])  # Default color is white if label not found
+            
+            vis.add_geometry(obb)
+    
+    # Add boxes, scores, labels as needed here
+    
+    # Run the visualizer
+    vis.run()
+    vis.destroy_window()
+
 
 def main():
     args, cfg = parse_config()
@@ -117,10 +182,13 @@ def main():
             load_data_to_gpu(data_dict)
             pred_dicts, _ = model.forward(data_dict)
 
-            V.draw_scenes(
-                points=data_dict['points'][:, 1:], ref_boxes=pred_dicts[0]['pred_boxes'],
-                ref_scores=pred_dicts[0]['pred_scores'], ref_labels=pred_dicts[0]['pred_labels']
-            )
+            # V.draw_scenes(
+            #     points=data_dict['points'][:, 1:], ref_boxes=pred_dicts[0]['pred_boxes'],
+            #     ref_scores=pred_dicts[0]['pred_scores'], ref_labels=pred_dicts[0]['pred_labels']
+            # )
+            visualize_point_cloud(data_dict['points'][:, 1:], ref_boxes=pred_dicts[0]['pred_boxes'],
+                                  ref_scores=pred_dicts[0]['pred_scores'], ref_labels=pred_dicts[0]['pred_labels'],
+                                  point_size=3.0)
 
             if not OPEN3D_FLAG:
                 mlab.show(stop=True)

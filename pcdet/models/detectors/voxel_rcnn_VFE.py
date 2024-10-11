@@ -23,15 +23,29 @@ class VoxelRCNN_VFE_EDGE(Detector3DTemplate):
         send_batch_dict = {}
         for element in elements:
             # send_batch_dict[element] = batch_dict[element]
+            print(element)
             print(batch_dict[element])
+            if element != "batch_size":
+                #サイズを出力
+                print(batch_dict[element].size())
+                #値の型を出力
+                print(type(batch_dict[element][0][0]))
         # send_batch_dict["voxel_features"] = [lst.cpu().numpy().tolist() for lst in batch_dict["voxel_features"]]
         send_batch_dict["voxel_features"] = batch_dict["voxel_features"].cpu().numpy().tolist()
+        print(send_batch_dict["voxel_features"][0])
+        print(type(send_batch_dict["voxel_features"][0][0]))
+        print(np.array(send_batch_dict["voxel_features"][0][0]).dtype)
         # send_batch_dict["voxel_features"] = batch_dict["voxel_features"].cpu().detach().numpy().tolist()
         # send_batch_dict["voxel_coords"] = [lst.cpu().numpy().tolist() for lst in batch_dict["voxel_coords"]]
         send_batch_dict["voxel_coords"] = batch_dict["voxel_coords"].cpu().numpy().tolist()
+        print(send_batch_dict["voxel_coords"][0])
+        print(type(send_batch_dict["voxel_coords"][0][0]))
+        print(np.array(send_batch_dict["voxel_coords"][0][0]).dtype)
         # send_batch_dict["voxel_coords"] = batch_dict["voxel_coords"]
         # send_batch_dict["voxel_coords"] = batch_dict["voxel_coords"].cpu().detach().numpy()
         send_batch_dict["batch_size"] = batch_dict["batch_size"]
+        print(send_batch_dict["batch_size"])
+        print(np.array(send_batch_dict["batch_size"]).dtype)
 
         # クライアントからサーバーにデータを送信
         chunk_size = 1024 * 1024
