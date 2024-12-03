@@ -67,14 +67,14 @@ class DemoDataset(DatasetTemplate):
         else:
             raise NotImplementedError
 
-        print(f"Points shape: {points.shape}")
-        print(f"Points data (sample): {points[:5]}")
+        # print(f"Points shape: {points.shape}")
+        # print(f"Points data (sample): {points[:5]}")
 
         # 範囲内のデータのみをフィルタリング
-        point_cloud_range = [0, -40, -3, 70.4, 40, 1]  # モデルの設定に合わせて修正
+        point_cloud_range = [-5, -70, -10, 75, 50, 0]  # モデルの設定に合わせて修正
         points = filter_points_by_range(points, point_cloud_range)
 
-        print(f"Filtered points shape: {points.shape}")  # データの範囲を確認
+        # print(f"Filtered points shape: {points.shape}")  # データの範囲を確認
 
         input_dict = {
             'points': points,
@@ -143,7 +143,7 @@ def main():
             if 'labels' in data_dict:
                 labels = data_dict.pop('labels')
 
-            print(data_dict)
+            # print(data_dict)
 
             load_data_to_gpu(data_dict)
             pred_dicts, _ = model.forward(data_dict)
@@ -151,8 +151,8 @@ def main():
             pred_boxes = pred_dicts[0]['pred_boxes'].cpu().numpy()
             pred_scores = pred_dicts[0]['pred_scores'].cpu().numpy()
 
-            print(f"Predicted boxes: {pred_boxes}")
-            print(f"Predicted scores: {pred_scores}")
+            # print(f"Predicted boxes: {pred_boxes}")
+            # print(f"Predicted scores: {pred_scores}")
 
             # ラベルが存在する場合に処理を進める
             if labels is not None:
