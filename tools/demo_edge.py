@@ -71,6 +71,8 @@ def parse_config():
                         help='specify the point cloud data file or directory')
     parser.add_argument('--ckpt', type=str, default=None, help='specify the pretrained model')
     parser.add_argument('--ext', type=str, default='.bin', help='specify the extension of your point cloud data file')
+    # 評価結果を保存するCSVファイルのパス
+    parser.add_argument('--result_file', type=str, default='result.csv', help='specify the path of result file')
 
     args = parser.parse_args()
 
@@ -82,11 +84,19 @@ def main():
     args, cfg = parse_config()
     logger = common_utils.create_logger()
     logger.info('-----------------Quick Demo of OpenPCDet-------------------------')
+
+    # 評価結果を保存するCSVファイルを作成
+    with open(args.result_file, mode="w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(["シーン処理時間[ms]", "エッジ処理時間[ms]", "エッジモデル処理時間[ms]", "シリアライズ時間[ms]", "送信時間[ms]", "同期開始時刻"])
+
     demo_dataset = DemoDataset(
         dataset_cfg=cfg.DATA_CONFIG, class_names=cfg.CLASS_NAMES, training=False,
         root_path=Path(args.data_path), ext=args.ext, logger=logger
     )
     logger.info(f'Total number of samples: \t{len(demo_dataset)}')
+    # サンプル数を保持
+    num_data = len(demo_dataset)
 
     model = build_network(model_cfg=cfg.MODEL, num_class=len(cfg.CLASS_NAMES), dataset=demo_dataset)
     model.load_params_from_file(filename=args.ckpt, logger=logger, to_cpu=True)
@@ -113,21 +123,35 @@ def main():
                     exit()
         client_socket.send(num_data_bytes)
         
-        time_list = []
-        size_list = []
-        send_time = [] # 転送時間計測用
-        start_time = time.perf_counter()
-        scene_start_time = time.perf_counter()
+        # time_list = []
+        # size_list = []
+        # send_time = [] # 転送時間計測用
+        # 全体の開始時刻
+        all_start_time = time.perf_counter()
 
-        for idx, data_dict in enumerate(demo_dataset):
+        # for idx, data_dict in enumerate(demo_dataset):
+        for idx in range(num_data):
             logger.info(f'Visualized sample index: \t{idx + 1}')
-            #print(edge_start_time)
+
+            # サーバに処理を開始したことを通知
+            client_socket.send(b"S")
+
+            # 同期開始時刻
+            synchrone_start_time = time.time()
+
+            edge_start_time = time.perf_counter() # 各シーンの推論開始時刻
+
+            # データを取得
+            data_dict = demo_dataset[idx]
+            # print(edge_start_time)
             data_dict = demo_dataset.collate_batch([data_dict])
             load_data_to_gpu(data_dict)
             #preprocess_end_time = time.perf_counter()
             #pred_dicts, _, edge_elapsed_time = model.forward(data_dict, scene_start_time, client_socket)
             #pred_dicts, _ = model.forward(data_dict, scene_start_time, client_socket)
-            pred_dicts, _ = model.forward(data_dict, client_socket)
+            # pred_dicts, _ = model.forward(data_dict, client_socket)
+            send_prepare_start_time, send_prepare_end_time, send_end_time, edge_end_time = model.forward(data_dict, client_socket)
+            #pred_dicts, _, edge_start_time = model.forward(data_dict, client_socket) # シリアライズ手法比較用
             # data_size = model.forward(data_dict, client_socket)
             # pred_dicts, _, data_size = model.forward(data_dict, client_socket)
             # pred_dicts, _, edge_end_time = model.forward(data_dict, client_socket)
@@ -135,47 +159,67 @@ def main():
             # send_time.append(send_elapsed_time) # 転送時間計測用
             #time_row = model.forward(data_dict, scene_start_time, client_socket)
             #time_list.append(time_row)
-            # scene_end_time = time.perf_counter() # 各シーンの推論終了時刻
-            # scene_elapsed_time = scene_end_time - scene_start_time # 各シーンの推論時間
-            # edge_elapsed_time = edge_end_time - scene_start_time # 各シーンのエッジ処理時間
+            
+            # 処理時間
+            edge_scene_elapsed_time = edge_end_time - edge_start_time # エッジのシーン処理時間(処理開始から処理終了通知を送信するまで)
+            edge_run_elapsed_time = send_end_time - edge_start_time # エッジの処理時間(処理開始から中間出力送信終了まで)
+            edge_model_elapsed_time = send_prepare_start_time - edge_start_time # エッジモデル処理時間(処理開始からシリアライズ開始まで)
+            serialize_elapsed_time = send_prepare_end_time - send_prepare_start_time # シリアライズ時間(エッジモデル処理終了から中間出力送信開始まで)
+            send_elapsed_time = send_end_time - send_prepare_end_time # 送信時間(シリアライズ終了から中間出力送信終了まで)
+
+            # 全部msに変換
+            edge_scene_elapsed_time = edge_scene_elapsed_time * 1000
+            edge_run_elapsed_time = edge_run_elapsed_time * 1000
+            edge_model_elapsed_time = edge_model_elapsed_time * 1000
+            serialize_elapsed_time = serialize_elapsed_time * 1000
+            send_elapsed_time = send_elapsed_time * 1000
+
+            # 結果をCSVファイルに保存
+            with open(args.result_file, mode="a", newline="") as file:
+                writer = csv.writer(file)
+                writer.writerow([
+                    edge_scene_elapsed_time, edge_run_elapsed_time, edge_model_elapsed_time, serialize_elapsed_time, send_elapsed_time, synchrone_start_time
+                ])
+
             # print(f"シーン処理時間：{scene_elapsed_time}")
+            # シーン処理時間をmsで表示
+            print(f"シーン処理時間：{edge_scene_elapsed_time}")
 
             # リストにデータサイズを追加
             # size_list.append(data_size)
 
             # time_list.append([scene_elapsed_time, edge_elapsed_time])
 
-            scene_start_time = time.perf_counter()
 
             #time_list.append(time_row)
             #edge_total_time += edge_elapsed_time
             #send_total_time += send_elapsed_time
 
-            V.draw_scenes(
-               points=data_dict['points'][:, 1:], ref_boxes=pred_dicts[0]['pred_boxes'],
-               ref_scores=pred_dicts[0]['pred_scores'], ref_labels=pred_dicts[0]['pred_labels']
-            )
+            # V.draw_scenes(
+            #    points=data_dict['points'][:, 1:], ref_boxes=pred_dicts[0]['pred_boxes'],
+            #    ref_scores=pred_dicts[0]['pred_scores'], ref_labels=pred_dicts[0]['pred_labels']
+            # )
 
-            if not OPEN3D_FLAG:
-               mlab.show(stop=True)
+            # if not OPEN3D_FLAG:
+            #    mlab.show(stop=True)
     
     #ソケットを終了
     client_socket.close()
     
-    end_time = time.perf_counter()
-    elapsed_time = end_time - start_time
+    all_end_time = time.perf_counter()
+    elapsed_time = all_end_time - all_start_time
 
-    time_csv_file = "/home/nogu/time_conv1.csv"
-    data_csv_file = "/home/nogu/data_size_conv1_20240206.csv"
-    # send_time_csv_file = "/home/nogu/send_time_conv1.csv"
+    # time_csv_file = "/home/nogu/time_conv1.csv"
+    # data_csv_file = "/home/nogu/data_size_conv1_20240206.csv"
+    # # send_time_csv_file = "/home/nogu/send_time_conv1.csv"
     
-    with open(data_csv_file, mode="w", newline="") as file:
-        writer = csv.writer(file)
-        #writer.writerow(["prepare", "send", "pred_send", "pred_prepare", "recall_send", "recall_prepare"])
-        writer.writerow(["変換なし","","","COO変換"])
-        writer.writerow(["pickle", "JSON", "MessagePack", "pickle", "JSON", "MessagePack"])
-        for row in size_list:
-            writer.writerow(row)
+    # with open(data_csv_file, mode="w", newline="") as file:
+    #     writer = csv.writer(file)
+    #     #writer.writerow(["prepare", "send", "pred_send", "pred_prepare", "recall_send", "recall_prepare"])
+    #     writer.writerow(["変換なし","","","COO変換"])
+    #     writer.writerow(["pickle", "JSON", "MessagePack", "pickle", "JSON", "MessagePack"])
+    #     for row in size_list:
+    #         writer.writerow(row)
 
     # with open(time_csv_file, mode="w", newline="") as file:
     #     writer = csv.writer(file)

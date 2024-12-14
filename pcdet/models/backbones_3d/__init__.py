@@ -9,6 +9,8 @@ from .dsvt import DSVT
 
 from .spconv_backbone_SC import VoxelBackBone8x_Edge
 from .spconv_backbone_SC import VoxelBackBone8x_Server
+from .spconv_backbone_split_1_2 import VoxelBackBone8x_Upto1, VoxelBackBone8x_From2
+from .spconv_backbone_split_2_3 import VoxelBackBone8x_Upto2, VoxelBackBone8x_From3
 
 __all__ = {
     'VoxelBackBone8x': VoxelBackBone8x,
@@ -24,4 +26,8 @@ __all__ = {
     'DSVT': DSVT,
     'VoxelBackBone8x_Edge': VoxelBackBone8x_Edge,
     'VoxelBackBone8x_Server': VoxelBackBone8x_Server,
+    'VoxelBackBone8x_Upto1': VoxelBackBone8x_Upto1,
+    'VoxelBackBone8x_From2': VoxelBackBone8x_From2,
+    'VoxelBackBone8x_Upto2': VoxelBackBone8x_Upto2,
+    'VoxelBackBone8x_From3': VoxelBackBone8x_From3,
 }

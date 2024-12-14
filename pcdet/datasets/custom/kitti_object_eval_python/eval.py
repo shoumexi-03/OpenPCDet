@@ -28,7 +28,21 @@ def get_thresholds(scores: np.ndarray, num_gt, num_sample_pts=41):
 
 
 def clean_data(gt_anno, dt_anno, current_class, difficulty):
-    CLASS_NAMES = ['car', 'pedestrian', 'cyclist', 'van', 'person_sitting', 'truck']
+    # CLASS_NAMES = ['car', 'pedestrian', 'cyclist', 'van', 'person_sitting', 'truck']
+    CLASS_NAMES = [
+        'Car',
+        'Bus',
+        'TrashCan',
+        'Scooter',
+        'Pedestrian',
+        'Van',
+        'Truck',
+        'BicycleRider',
+        'ScooterRider',
+        'MotorcyleRider',
+        'LongVehicle',
+        'ConstructionCart'
+    ]
     MIN_HEIGHT = [40, 25, 25]
     MAX_OCCLUSION = [0, 1, 2]
     MAX_TRUNCATION = [0.15, 0.3, 0.5]
@@ -83,8 +97,10 @@ def clean_data(gt_anno, dt_anno, current_class, difficulty):
     return num_valid_gt, ignored_gt, ignored_dt, dc_bboxes
 
 
-@numba.jit(nopython=True)
+# @numba.jit(nopython=True)
 def image_box_overlap(boxes, query_boxes, criterion=-1):
+    # boxes = boxes.astype(np.float32)  # 型を統一
+    # query_boxes = query_boxes.astype(np.float32)  # 型を統一
     N = boxes.shape[0]
     K = query_boxes.shape[0]
     overlaps = np.zeros((N, K), dtype=boxes.dtype)
@@ -110,6 +126,31 @@ def image_box_overlap(boxes, query_boxes, criterion=-1):
                     else:
                         ua = 1.0
                     overlaps[n, k] = iw * ih / ua
+    # for n in range(N):
+    #     for k in range(K):
+    #         x_min = min(boxes[n, 2], query_boxes[k, 2])  # 終端のx座標
+    #         x_max = max(boxes[n, 0], query_boxes[k, 0])  # 始端のx座標
+    #         iw = x_min - x_max  # 幅の重なり
+            
+    #         if iw > 0:
+    #             y_min = min(boxes[n, 3], query_boxes[k, 3])  # 終端のy座標
+    #             y_max = max(boxes[n, 1], query_boxes[k, 1])  # 始端のy座標
+    #             ih = y_min - y_max  # 高さの重なり
+                
+    #             if ih > 0:
+    #                 if criterion == -1:
+    #                     ua = (
+    #                         (boxes[n, 2] - boxes[n, 0]) * (boxes[n, 3] - boxes[n, 1]) +
+    #                         (query_boxes[k, 2] - query_boxes[k, 0]) * (query_boxes[k, 3] - query_boxes[k, 1]) -
+    #                         iw * ih
+    #                     )
+    #                     overlaps[n, k] = iw * ih / ua
+    #                 elif criterion == 0:
+    #                     ua = (boxes[n, 2] - boxes[n, 0]) * (boxes[n, 3] - boxes[n, 1])
+    #                     overlaps[n, k] = iw * ih / ua
+    #                 elif criterion == 1:
+    #                     ua = (query_boxes[k, 2] - query_boxes[k, 0]) * (query_boxes[k, 3] - query_boxes[k, 1])
+    #                     overlaps[n, k] = iw * ih / ua
     return overlaps
 
 
@@ -648,23 +689,38 @@ def get_official_eval_result(gt_annos, dt_annos, current_classes, PR_detail_dict
     # overlap_0_5 = np.array([[0.7, 0.5, 0.5, 0.7,
     #                          0.5, 0.5], [0.5, 0.25, 0.25, 0.5, 0.25, 0.5],
     #                         [0.5, 0.25, 0.25, 0.5, 0.25, 0.5]])
-    overlap_0_7 = np.array([[0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.5, 0.5],
-                            [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.5, 0.5],
-                            [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.5, 0.5]])
-    overlap_0_5 = np.array([[0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.5, 0.5],
-                            [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.25, 0.25],
-                            [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.25, 0.25]])
+    # overlap_0_7 = np.array([[0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.5, 0.5],
+    #                         [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.5, 0.5],
+    #                         [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.5, 0.5]])
+    # overlap_0_5 = np.array([[0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.5, 0.5],
+    #                         [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.25, 0.25],
+    #                         [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.25, 0.25]])
+    overlap_0_7 = np.array([[0.7, 0.5, 0.5, 0.7, 0.5, 0.7, 0.7, 0.5, 0.5, 0.5, 0.5, 0.5],
+                            [0.7, 0.5, 0.5, 0.7, 0.5, 0.7, 0.7, 0.5, 0.5, 0.5, 0.5, 0.5],
+                            [0.7, 0.5, 0.5, 0.7, 0.5, 0.7, 0.7, 0.5, 0.5, 0.5, 0.5, 0.5]])
+    overlap_0_5 = np.array([[0.7, 0.5, 0.5, 0.7, 0.5, 0.5, 0.5, 0.25, 0.25, 0.25, 0.25, 0.25],
+                            [0.5, 0.25, 0.25, 0.5, 0.25, 0.5, 0.5, 0.25, 0.25, 0.25, 0.25, 0.25],
+                            [0.5, 0.25, 0.25, 0.5, 0.25, 0.5, 0.5, 0.25, 0.25, 0.25, 0.25, 0.25]])
     min_overlaps = np.stack([overlap_0_7, overlap_0_5], axis=0)  # [2, 3, 5]
+    # class_to_name = {
+    #     0: 'Car',
+    #     1: 'TrashCan',
+    #     2: 'Scooter',
+    #     3: 'Pedestrian',
+    # }
     class_to_name = {
-        0: 'CAR',
-        1: 'TRAILER',
-        2: 'MOTORCYCLE',
-        3: 'VAN',
-        4: 'TRUCK',
-        5: 'BUS',
-        6: 'EMERGENCY_VEHICLE',
-        7: 'BICYCLE',
-        8: 'PEDESTRIAN',
+        0: 'Car',
+        1: 'Bus',
+        2: 'TrashCan',
+        3: 'Scooter',
+        4: 'Pedestrian',
+        5: 'Van',
+        6: 'Truck',
+        7: 'BicycleRider',
+        8: 'ScooterRider',
+        9: 'MotorcyleRider',
+        10: 'LongVehicle',
+        11: 'ConstructionCart'
     }
     name_to_class = {v: n for n, v in class_to_name.items()}
     if not isinstance(current_classes, (list, tuple)):
@@ -761,19 +817,47 @@ def get_official_eval_result(gt_annos, dt_annos, current_classes, PR_detail_dict
 
 
 def get_coco_eval_result(gt_annos, dt_annos, current_classes):
+    # class_to_name = {
+    #     0: 'Car',
+    #     1: 'Pedestrian',
+    #     2: 'Cyclist',
+    #     3: 'Van',
+    #     4: 'Person_sitting',
+    # }
     class_to_name = {
         0: 'Car',
-        1: 'Pedestrian',
-        2: 'Cyclist',
-        3: 'Van',
-        4: 'Person_sitting',
+        1: 'Bus',
+        2: 'TrashCan',
+        3: 'Scooter',
+        4: 'Pedestrian',
+        5: 'Van',
+        6: 'Truck',
+        7: 'BicycleRider',
+        8: 'ScooterRider',
+        9: 'MotorcyleRider',
+        10: 'LongVehicle',
+        11: 'ConstructionCart'
     }
+    # class_to_range = {
+    #     0: [0.5, 0.95, 10],
+    #     1: [0.25, 0.7, 10],
+    #     2: [0.25, 0.7, 10],
+    #     3: [0.5, 0.95, 10],
+    #     4: [0.25, 0.7, 10],
+    # }
     class_to_range = {
         0: [0.5, 0.95, 10],
-        1: [0.25, 0.7, 10],
-        2: [0.25, 0.7, 10],
+        1: [0.5, 0.95, 10],
+        2: [0.5, 0.95, 10],
         3: [0.5, 0.95, 10],
-        4: [0.25, 0.7, 10],
+        4: [0.5, 0.95, 10],
+        5: [0.5, 0.95, 10],
+        6: [0.5, 0.95, 10],
+        7: [0.5, 0.95, 10],
+        8: [0.5, 0.95, 10],
+        9: [0.5, 0.95, 10],
+        10: [0.5, 0.95, 10],
+        11: [0.5, 0.95, 10],
     }
     name_to_class = {v: n for n, v in class_to_name.items()}
     if not isinstance(current_classes, (list, tuple)):

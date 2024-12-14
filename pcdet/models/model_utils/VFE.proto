@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+message Tensor2D {
+    repeated float values = 1; // フラット化されたデータを格納
+}
+
+message VoxelData {
+    Tensor2D voxel_features = 1; // フラット化されたvoxel_features
+    Tensor2D voxel_coords = 2;   // フラット化されたvoxel_coords
+    int32 batch_size = 3;        // バッチサイズ
+}

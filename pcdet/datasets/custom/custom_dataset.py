@@ -71,7 +71,7 @@ class CustomDataset(DatasetTemplate):
 
             # no images, calibs are need to transform the labels
 
-            type_to_id = {'Car': 1, 'Pedestrian': 2, 'Cyclist': 3}
+            # type_to_id = {'Car': 1, 'Pedestrian': 2, 'Cyclist': 3}
             # type_to_id = {'Car': 1}
             if has_label:
                 # read labels to build object list according to idx
@@ -305,16 +305,26 @@ class CustomDataset(DatasetTemplate):
                 return pred_dict
 
             # No calibration files
-            calib = batch_dict['calib'][batch_index]
-            pred_boxes_camera = box_utils.boxes3d_lidar_to_kitti_camera[pred_boxes]
-            pred_boxes_img = box_utils.boxes3d_kitti_camera_to_imageboxes(pred_boxes_camera, calib)
+            # calib = batch_dict['calib'][batch_index]
+            # pred_boxes_camera = box_utils.boxes3d_lidar_to_kitti_camera[pred_boxes]
+            # pred_boxes_img = box_utils.boxes3d_kitti_camera_to_imageboxes(pred_boxes_camera, calib)
 
+            # pred_dict['name'] = np.array(class_names)[pred_labels - 1]
+            # pred_dict['alpha'] = -np.arctan2(-pred_boxes[:, 1], pred_boxes[:, 0]) + pred_boxes_camera[:, 6]
+            # pred_dict['bbox'] = pred_boxes_img
+            # pred_dict['dimensions'] = pred_boxes_camera[:, 3:6]
+            # pred_dict['location'] = pred_boxes_camera[:, 0:3]
+            # pred_dict['rotation_y'] = pred_boxes_camera[:, 6]
+            # pred_dict['score'] = pred_scores
+            # pred_dict['boxes_lidar'] = pred_boxes
+
+            # calib関連コードを削除
             pred_dict['name'] = np.array(class_names)[pred_labels - 1]
-            pred_dict['alpha'] = -np.arctan2(-pred_boxes[:, 1], pred_boxes[:, 0]) + pred_boxes_camera[:, 6]
-            pred_dict['bbox'] = pred_boxes_img
-            pred_dict['dimensions'] = pred_boxes_camera[:, 3:6]
-            pred_dict['location'] = pred_boxes_camera[:, 0:3]
-            pred_dict['rotation_y'] = pred_boxes_camera[:, 6]
+            pred_dict['alpha'] = -np.arctan2(-pred_boxes[:, 1], pred_boxes[:, 0])
+            pred_dict['bbox'] = np.zeros((pred_scores.shape[0], 4))  # 空の値を設定
+            pred_dict['dimensions'] = pred_boxes[:, 3:6]
+            pred_dict['location'] = pred_boxes[:, 0:3]
+            pred_dict['rotation_y'] = pred_boxes[:, 6]
             pred_dict['score'] = pred_scores
             pred_dict['boxes_lidar'] = pred_boxes
 
