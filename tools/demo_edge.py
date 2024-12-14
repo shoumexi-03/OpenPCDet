@@ -183,7 +183,10 @@ def main():
 
             # print(f"シーン処理時間：{scene_elapsed_time}")
             # シーン処理時間をmsで表示
-            print(f"シーン処理時間：{edge_scene_elapsed_time}")
+            print(f"シーン処理時間：{edge_scene_elapsed_time} [ms]")
+
+            # 0.1秒待機(サーバの準備時間を考慮)
+            time.sleep(0.1)
 
             # リストにデータサイズを追加
             # size_list.append(data_size)

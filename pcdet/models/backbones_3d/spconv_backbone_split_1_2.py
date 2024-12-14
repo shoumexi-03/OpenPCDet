@@ -98,7 +98,7 @@ class VoxelBackBone8x_Upto1(nn.Module):
                 encoded_spconv_tensor: sparse tensor
         """
 
-        print("VoxelBackBone8x_Edge")
+        # print("VoxelBackBone8x_Upto1")
 
         voxel_features, voxel_coords = batch_dict['voxel_features'], batch_dict['voxel_coords']
         batch_size = batch_dict['batch_size']
@@ -237,7 +237,7 @@ class VoxelBackBone8x_From2(nn.Module):
                 encoded_spconv_tensor: sparse tensor
         """
 
-        print("VoxelBackBone8x_Server")
+        # print("VoxelBackBone8x_From2")
 
         # voxel_features, voxel_coords = batch_dict['voxel_features'], batch_dict['voxel_coords']
         # batch_size = batch_dict['batch_size']

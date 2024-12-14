@@ -186,14 +186,17 @@ def main():
                 writer = csv.writer(file)
                 writer.writerow([data_size])
 
-            # データを取得(可視化用)
-            data_dict = demo_dataset[idx]
-            data_dict = demo_dataset.collate_batch([data_dict])
+            # シーン処理時間をmsで表示
+            print(f"シーン処理時間：{server_scene_elapsed_time} [ms]")
 
-            V.draw_scenes(
-               points=data_dict['points'][:, 1:], ref_boxes=pred_dicts[0]['pred_boxes'],
-               ref_scores=pred_dicts[0]['pred_scores'], ref_labels=pred_dicts[0]['pred_labels']
-            )
+            # # データを取得(可視化用)
+            # data_dict = demo_dataset[idx]
+            # data_dict = demo_dataset.collate_batch([data_dict])
+
+            # V.draw_scenes(
+            #    points=data_dict['points'][:, 1:], ref_boxes=pred_dicts[0]['pred_boxes'],
+            #    ref_scores=pred_dicts[0]['pred_scores'], ref_labels=pred_dicts[0]['pred_labels']
+            # )
 
             #if not OPEN3D_FLAG:
             #    mlab.show(stop=True)
