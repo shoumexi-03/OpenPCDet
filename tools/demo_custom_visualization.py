@@ -94,14 +94,19 @@ def visualize_point_cloud(points, ref_boxes=None, ref_scores=None, ref_labels=No
     # Create Open3D point cloud object
     pcd = o3d.geometry.PointCloud()
     pcd.points = o3d.utility.Vector3dVector(points)
+
+    # 点の色を青に設定
+    colors = np.zeros_like(points)
+    colors[:, 2] = 1  # 青色 (B=1)
+    pcd.colors = o3d.utility.Vector3dVector(colors)
     
     # Create a visualizer
     vis = o3d.visualization.Visualizer()
     vis.create_window()
 
-    # Set point color to white
-    colors = np.ones_like(points)  # Create an array of ones with the same shape as points
-    pcd.colors = o3d.utility.Vector3dVector(colors)
+    # # Set point color to white
+    # colors = np.ones_like(points)  # Create an array of ones with the same shape as points
+    # pcd.colors = o3d.utility.Vector3dVector(colors)
     
     # Add point cloud to the visualizer
     vis.add_geometry(pcd)
@@ -109,15 +114,17 @@ def visualize_point_cloud(points, ref_boxes=None, ref_scores=None, ref_labels=No
     # Set point size
     render_option = vis.get_render_option()
     render_option.point_size = point_size
-    render_option.background_color = np.array([0, 0, 0])  # 背景色を黒に設定
+    # render_option.background_color = np.array([0, 0, 0])  # 背景色を黒に設定
+    render_option.background_color = np.array([1, 1, 1])  # 背景色を白に設定
 
     # Define colors based on ref_labels
     label_to_color = {
         0: [1, 0, 0],  # Red
         1: [0, 1, 0],  # Green
-        2: [0, 0, 1],  # Blue
+        # 2: [0, 0, 1],  # Blue
         # Add more colors as needed
     }
+    default_gray = [0.5, 0.5, 0.5]  # ラベル2以降のボックスはグレー
     
     # Add boxes if provided
     if ref_boxes is not None and ref_labels is not None:
@@ -130,7 +137,9 @@ def visualize_point_cloud(points, ref_boxes=None, ref_scores=None, ref_labels=No
             # Create an oriented bounding box
             obb = o3d.geometry.OrientedBoundingBox(center, np.eye(3), size)
             obb.rotate(o3d.geometry.get_rotation_matrix_from_xyz((0, 0, rotation)))
-            obb.color = label_to_color.get(label, [1, 1, 1])  # Default color is white if label not found
+            # obb.color = label_to_color.get(label, [1, 1, 1])  # Default color is white if label not found
+            # obb.color = label_to_color.get(label, default_gray)  # Default color is gray if label not found
+            obb.color = [1, 0, 0]  # ボックスの色を赤に設定
             
             vis.add_geometry(obb)
     
@@ -166,9 +175,12 @@ def main():
             #     points=data_dict['points'][:, 1:], ref_boxes=pred_dicts[0]['pred_boxes'],
             #     ref_scores=pred_dicts[0]['pred_scores'], ref_labels=pred_dicts[0]['pred_labels']
             # )
+
             visualize_point_cloud(data_dict['points'][:, 1:], ref_boxes=pred_dicts[0]['pred_boxes'],
                                   ref_scores=pred_dicts[0]['pred_scores'], ref_labels=pred_dicts[0]['pred_labels'],
-                                  point_size=3.0)
+                                  point_size=5.0)
+            
+            # visualize_point_cloud(data_dict['points'][:, 1:], point_size=5.0)
 
             if not OPEN3D_FLAG:
                 mlab.show(stop=True)

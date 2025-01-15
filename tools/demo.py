@@ -19,6 +19,39 @@ from pcdet.datasets import DatasetTemplate
 from pcdet.models import build_network, load_data_to_gpu
 from pcdet.utils import common_utils
 
+import mayavi.mlab as mlab
+
+
+# 予測ボックスの可視化（緑色）
+def draw_corners3d(corners3d, color=(0, 1, 0), line_width=2):
+    for box in corners3d:
+        for k in range(4):
+            i, j = k, (k + 1) % 4
+            mlab.plot3d([box[i, 0], box[j, 0]], [box[i, 1], box[j, 1]], [box[i, 2], box[j, 2]],
+                        color=color, tube_radius=None, line_width=line_width, figure=fig)
+            i, j = k + 4, (k + 1) % 4 + 4
+            mlab.plot3d([box[i, 0], box[j, 0]], [box[i, 1], box[j, 1]], [box[i, 2], box[j, 2]],
+                        color=color, tube_radius=None, line_width=line_width, figure=fig)
+            i, j = k, k + 4
+            mlab.plot3d([box[i, 0], box[j, 0]], [box[i, 1], box[j, 1]], [box[i, 2], box[j, 2]],
+                        color=color, tube_radius=None, line_width=line_width, figure=fig)
+
+# ボックスの座標変換関数
+def boxes_to_corners_3d(boxes3d):
+    template = np.array([
+        [1, 1, -1], [1, -1, -1], [-1, -1, -1], [-1, 1, -1],
+        [1, 1, 1], [1, -1, 1], [-1, -1, 1], [-1, 1, 1]
+    ]) / 2
+
+    corners3d = np.zeros((boxes3d.shape[0], 8, 3))
+    for i, box in enumerate(boxes3d):
+        corners3d[i] = box[None, 3:6] * template
+        rot = np.array([[np.cos(box[6]), -np.sin(box[6]), 0],
+                        [np.sin(box[6]), np.cos(box[6]), 0],
+                        [0, 0, 1]])
+        corners3d[i] = np.dot(corners3d[i], rot.T) + box[None, 0:3]
+    return corners3d
+
 
 class DemoDataset(DatasetTemplate):
     def __init__(self, dataset_cfg, class_names, training=True, root_path=None, logger=None, ext='.bin'):
@@ -103,6 +136,11 @@ def main():
                 points=data_dict['points'][:, 1:], ref_boxes=pred_dicts[0]['pred_boxes'],
                 ref_scores=pred_dicts[0]['pred_scores'], ref_labels=pred_dicts[0]['pred_labels']
             )
+
+            # 点群のみ表示したいとき
+            # V.draw_scenes(
+            #     points=data_dict['points'][:, 1:]
+            # )
 
             if not OPEN3D_FLAG:
                 mlab.show(stop=True)
