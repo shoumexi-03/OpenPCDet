@@ -11,6 +11,7 @@ from .spconv_backbone_SC import VoxelBackBone8x_Edge
 from .spconv_backbone_SC import VoxelBackBone8x_Server
 from .spconv_backbone_split_1_2 import VoxelBackBone8x_Upto1, VoxelBackBone8x_From2
 from .spconv_backbone_split_2_3 import VoxelBackBone8x_Upto2, VoxelBackBone8x_From3
+from .spconv_backbone_multi_first import VoxelBackBone8x_Upto1_Multi
 
 __all__ = {
     'VoxelBackBone8x': VoxelBackBone8x,
@@ -30,4 +31,5 @@ __all__ = {
     'VoxelBackBone8x_From2': VoxelBackBone8x_From2,
     'VoxelBackBone8x_Upto2': VoxelBackBone8x_Upto2,
     'VoxelBackBone8x_From3': VoxelBackBone8x_From3,
+    'VoxelBackBone8x_Upto1_Multi': VoxelBackBone8x_Upto1_Multi,
 }

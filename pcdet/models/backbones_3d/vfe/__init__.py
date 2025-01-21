@@ -6,9 +6,12 @@ from .dynamic_voxel_vfe import DynamicVoxelVFE
 from .image_vfe import ImageVFE
 from .vfe_template import VFETemplate
 
+from .mean_vfe_multi import MeanVFE_Multi
+
 __all__ = {
     'VFETemplate': VFETemplate,
     'MeanVFE': MeanVFE,
+    'MeanVFE_Multi': MeanVFE_Multi,
     'PillarVFE': PillarVFE,
     'ImageVFE': ImageVFE,
     'DynMeanVFE': DynamicMeanVFE,

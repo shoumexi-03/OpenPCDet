@@ -56,21 +56,21 @@ MODEL:
 
     # エッジデバイス1
     VFE_1:
-        NAME: MeanVFE
-        INPUT_INDEX: 1
+        NAME: MeanVFE_Multi
+        INPUT_INDEX: points_1
 
     BACKBONE_3D_FIRST_1:
-        NAME: VoxelBackBone8x_Upto1
-        INPUT_INDEX: 1
+        NAME: VoxelBackBone8x_Upto1_Multi
+        INPUT_INDEX: points_1
 
     # エッジデバイス2
     VFE_2:
-        NAME: MeanVFE
-        INPUT_INDEX: 2
+        NAME: MeanVFE_Multi
+        INPUT_INDEX: points_2
 
     BACKBONE_3D_FIRST_2:
-        NAME: VoxelBackBone8x_Upto1
-        INPUT_INDEX: 2
+        NAME: VoxelBackBone8x_Upto1_Multi
+        INPUT_INDEX: points_2
 
     INTEGRATION:
         NAME: Integration_Max
