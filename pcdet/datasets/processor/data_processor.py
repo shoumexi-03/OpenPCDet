@@ -80,9 +80,14 @@ class DataProcessor(object):
         if data_dict is None:
             return partial(self.mask_points_and_boxes_outside_range, config=config)
 
-        if data_dict.get('points', None) is not None:
-            mask = common_utils.mask_points_by_range(data_dict['points'], self.point_cloud_range)
-            data_dict['points'] = data_dict['points'][mask]
+        # if data_dict.get('points', None) is not None:
+        #     mask = common_utils.mask_points_by_range(data_dict['points'], self.point_cloud_range)
+        #     data_dict['points'] = data_dict['points'][mask]
+
+        for key in ['points_1', 'points_2']:  # 複数点群を処理
+            if data_dict.get(key, None) is not None:
+                mask = common_utils.mask_points_by_range(data_dict[key], self.point_cloud_range)
+                data_dict[key] = data_dict[key][mask]
 
         if data_dict.get('gt_boxes', None) is not None and config.REMOVE_OUTSIDE_BOXES and self.training:
             mask = box_utils.mask_boxes_outside_range_numpy(
@@ -97,10 +102,15 @@ class DataProcessor(object):
             return partial(self.shuffle_points, config=config)
 
         if config.SHUFFLE_ENABLED[self.mode]:
-            points = data_dict['points']
-            shuffle_idx = np.random.permutation(points.shape[0])
-            points = points[shuffle_idx]
-            data_dict['points'] = points
+            # points = data_dict['points']
+            # shuffle_idx = np.random.permutation(points.shape[0])
+            # points = points[shuffle_idx]
+            # data_dict['points'] = points
+            for key in ['points_1', 'points_2']:
+                points = data_dict[key]
+                shuffle_idx = np.random.permutation(points.shape[0])
+                points = points[shuffle_idx]
+                data_dict[key] = points
 
         return data_dict
 
@@ -148,35 +158,60 @@ class DataProcessor(object):
                 max_num_voxels=config.MAX_NUMBER_OF_VOXELS[self.mode],
             )
 
-        points = data_dict['points']
-        voxel_output = self.voxel_generator.generate(points)
-        voxels, coordinates, num_points = voxel_output
+        # # 'points_1'と'points_2'ごとにvoxel_generatorを生成
+        # if self.voxel_generator is None:
+        #     self.voxel_generator = {}
+        #     for key in ['points_1', 'points_2']:
+        #         self.voxel_generator[key] = VoxelGeneratorWrapper(
+        #             vsize_xyz=config.VOXEL_SIZE,
+        #             coors_range_xyz=self.point_cloud_range[key],
+        #             num_point_features=self.num_point_features,
+        #             max_num_points_per_voxel=config.MAX_POINTS_PER_VOXEL,
+        #             max_num_voxels=config.MAX_NUMBER_OF_VOXELS[self.mode],
+        #         )
 
-        if not data_dict['use_lead_xyz']:
-            voxels = voxels[..., 3:]  # remove xyz in voxels(N, 3)
+        # points = data_dict['points']
+        # voxel_output = self.voxel_generator.generate(points)
+        # voxels, coordinates, num_points = voxel_output
 
-        if config.get('DOUBLE_FLIP', False):
-            voxels_list, voxel_coords_list, voxel_num_points_list = [voxels], [coordinates], [num_points]
-            points_yflip, points_xflip, points_xyflip = self.double_flip(points)
-            points_list = [points_yflip, points_xflip, points_xyflip]
-            keys = ['yflip', 'xflip', 'xyflip']
-            for i, key in enumerate(keys):
-                voxel_output = self.voxel_generator.generate(points_list[i])
-                voxels, coordinates, num_points = voxel_output
+        # if not data_dict['use_lead_xyz']:
+        #     voxels = voxels[..., 3:]  # remove xyz in voxels(N, 3)
 
-                if not data_dict['use_lead_xyz']:
-                    voxels = voxels[..., 3:]
-                voxels_list.append(voxels)
-                voxel_coords_list.append(coordinates)
-                voxel_num_points_list.append(num_points)
+        # if config.get('DOUBLE_FLIP', False):
+        #     voxels_list, voxel_coords_list, voxel_num_points_list = [voxels], [coordinates], [num_points]
+        #     points_yflip, points_xflip, points_xyflip = self.double_flip(points)
+        #     points_list = [points_yflip, points_xflip, points_xyflip]
+        #     keys = ['yflip', 'xflip', 'xyflip']
+        #     for i, key in enumerate(keys):
+        #         voxel_output = self.voxel_generator.generate(points_list[i])
+        #         voxels, coordinates, num_points = voxel_output
 
-            data_dict['voxels'] = voxels_list
-            data_dict['voxel_coords'] = voxel_coords_list
-            data_dict['voxel_num_points'] = voxel_num_points_list
-        else:
-            data_dict['voxels'] = voxels
-            data_dict['voxel_coords'] = coordinates
-            data_dict['voxel_num_points'] = num_points
+        #         if not data_dict['use_lead_xyz']:
+        #             voxels = voxels[..., 3:]
+        #         voxels_list.append(voxels)
+        #         voxel_coords_list.append(coordinates)
+        #         voxel_num_points_list.append(num_points)
+
+        #     data_dict['voxels'] = voxels_list
+        #     data_dict['voxel_coords'] = voxel_coords_list
+        #     data_dict['voxel_num_points'] = voxel_num_points_list
+        # else:
+        #     data_dict['voxels'] = voxels
+        #     data_dict['voxel_coords'] = coordinates
+        #     data_dict['voxel_num_points'] = num_points
+
+        for key in ['points_1', 'points_2']:  # 複数点群を処理
+            points = data_dict[key]
+            voxel_output = self.voxel_generator.generate(points)
+            voxels, coordinates, num_points = voxel_output
+
+            if not data_dict['use_lead_xyz']:
+                voxels = voxels[..., 3:]
+
+            data_dict[f'voxels_{key}'] = voxels
+            data_dict[f'voxel_coords_{key}'] = coordinates
+            data_dict[f'voxel_num_points_{key}'] = num_points
+
         return data_dict
 
     def sample_points(self, data_dict=None, config=None):
@@ -187,28 +222,53 @@ class DataProcessor(object):
         if num_points == -1:
             return data_dict
 
-        points = data_dict['points']
-        if num_points < len(points):
-            pts_depth = np.linalg.norm(points[:, 0:3], axis=1)
-            pts_near_flag = pts_depth < 40.0
-            far_idxs_choice = np.where(pts_near_flag == 0)[0]
-            near_idxs = np.where(pts_near_flag == 1)[0]
-            choice = []
-            if num_points > len(far_idxs_choice):
-                near_idxs_choice = np.random.choice(near_idxs, num_points - len(far_idxs_choice), replace=False)
-                choice = np.concatenate((near_idxs_choice, far_idxs_choice), axis=0) \
-                    if len(far_idxs_choice) > 0 else near_idxs_choice
-            else: 
+        # points = data_dict['points']
+        # if num_points < len(points):
+        #     pts_depth = np.linalg.norm(points[:, 0:3], axis=1)
+        #     pts_near_flag = pts_depth < 40.0
+        #     far_idxs_choice = np.where(pts_near_flag == 0)[0]
+        #     near_idxs = np.where(pts_near_flag == 1)[0]
+        #     choice = []
+        #     if num_points > len(far_idxs_choice):
+        #         near_idxs_choice = np.random.choice(near_idxs, num_points - len(far_idxs_choice), replace=False)
+        #         choice = np.concatenate((near_idxs_choice, far_idxs_choice), axis=0) \
+        #             if len(far_idxs_choice) > 0 else near_idxs_choice
+        #     else: 
+        #         choice = np.arange(0, len(points), dtype=np.int32)
+        #         choice = np.random.choice(choice, num_points, replace=False)
+        #     np.random.shuffle(choice)
+        # else:
+        #     choice = np.arange(0, len(points), dtype=np.int32)
+        #     if num_points > len(points):
+        #         extra_choice = np.random.choice(choice, num_points - len(points), replace=False)
+        #         choice = np.concatenate((choice, extra_choice), axis=0)
+        #     np.random.shuffle(choice)
+        # data_dict['points'] = points[choice]
+
+        for key in ['points_1', 'points_2']:  # 複数点群を処理
+            points = data_dict[key]
+            if num_points < len(points):
+                pts_depth = np.linalg.norm(points[:, 0:3], axis=1)
+                pts_near_flag = pts_depth < 40.0
+                far_idxs_choice = np.where(pts_near_flag == 0)[0]
+                near_idxs = np.where(pts_near_flag == 1)[0]
+                choice = []
+                if num_points > len(far_idxs_choice):
+                    near_idxs_choice = np.random.choice(near_idxs, num_points - len(far_idxs_choice), replace=False)
+                    choice = np.concatenate((near_idxs_choice, far_idxs_choice), axis=0) \
+                        if len(far_idxs_choice) > 0 else near_idxs_choice
+                else: 
+                    choice = np.arange(0, len(points), dtype=np.int32)
+                    choice = np.random.choice(choice, num_points, replace=False)
+                    np.random.shuffle(choice)
+            else:
                 choice = np.arange(0, len(points), dtype=np.int32)
-                choice = np.random.choice(choice, num_points, replace=False)
-            np.random.shuffle(choice)
-        else:
-            choice = np.arange(0, len(points), dtype=np.int32)
-            if num_points > len(points):
-                extra_choice = np.random.choice(choice, num_points - len(points), replace=False)
-                choice = np.concatenate((choice, extra_choice), axis=0)
-            np.random.shuffle(choice)
-        data_dict['points'] = points[choice]
+                if num_points > len(points):
+                    extra_choice = np.random.choice(choice, num_points - len(points), replace=False)
+                    choice = np.concatenate((choice, extra_choice), axis=0)
+                np.random.shuffle(choice)
+            data_dict[key] = points[choice]
+
         return data_dict
 
     def calculate_grid_size(self, data_dict=None, config=None):

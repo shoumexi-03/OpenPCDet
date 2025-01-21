@@ -168,20 +168,39 @@ class CustomDataset(DatasetTemplate):
         assert label_file.exists()
         return object3d_custom.get_objects_from_label(label_file)
 
+    # def get_lidar(self, idx, getitem):
+    #     """
+    #         Loads point clouds for a sample
+    #             Args:
+    #                 index (int): Index of the point cloud file to get.
+    #             Returns:
+    #                 np.array(N, 4): point cloud.
+    #     """
+    #     # get lidar statistics
+    #     if getitem == True:
+    #         lidar_file = self.root_split_path + '/velodyne/' + ('%s.bin' % idx)
+    #     else:
+    #         lidar_file = self.root_split_path / 'velodyne' / ('%s.bin' % idx)
+    #     return np.fromfile(str(lidar_file), dtype=np.float32).reshape(-1, 4)
 
-    def get_lidar(self, idx, getitem):
+    # 入力点群のディレクトリ指定に対応
+    def get_lidar(self, idx, getitem, subdir):
         """
-            Loads point clouds for a sample
+            Loads point clouds for a sample from a specified subdirectory.
                 Args:
-                    index (int): Index of the point cloud file to get.
+                    idx (int or str): File index (e.g., "000001").
+                    subdir (str): Subdirectory, either "-1" or "-2".
+                
                 Returns:
-                    np.array(N, 4): point cloud.
+                    np.array(N, 4): Point cloud with shape (N, 4).
         """
-        # get lidar statistics
+        # サブディレクトリの指定を反映
         if getitem == True:
-            lidar_file = self.root_split_path + '/velodyne/' + ('%s.bin' % idx)
+            lidar_file = self.root_split_path + '/velodyne/' + subdir + ('%s.bin' % idx)
         else:
-            lidar_file = self.root_split_path / 'velodyne' / ('%s.bin' % idx)
+            lidar_file = self.root_split_path / 'velodyne' / subdir / ('%s.bin' % idx)
+        
+        # ファイルを読み込んで形状を変換
         return np.fromfile(str(lidar_file), dtype=np.float32).reshape(-1, 4)
 
 
@@ -413,21 +432,28 @@ class CustomDataset(DatasetTemplate):
             if "get_boxes2d" in get_item_list:
                 input_dict['get_boxes2d'] = annos['bbox']
         
-        if 'points' in get_item_list:
-            points = self.get_lidar(sample_idx, True)
-            # import time
-            # print(points.shape)
-            # if points.shape[0] == 0:
-            #     print("**********************************")
-            #     print("sample_idx: ", sample_idx)
-            #     time.sleep(999999)
-            #     print("**********************************")
-            # 000099, 000009
-            input_dict['points'] = points
-            input_dict.update({
-                'gt_names': gt_names,
-                'gt_boxes': gt_boxes_lidar
-            })
+        # if 'points' in get_item_list:
+        #     points = self.get_lidar(sample_idx, True)
+        #     # import time
+        #     # print(points.shape)
+        #     # if points.shape[0] == 0:
+        #     #     print("**********************************")
+        #     #     print("sample_idx: ", sample_idx)
+        #     #     time.sleep(999999)
+        #     #     print("**********************************")
+        #     # 000099, 000009
+        #     input_dict['points'] = points
+        #     input_dict.update({
+        #         'gt_names': gt_names,
+        #         'gt_boxes': gt_boxes_lidar
+        #     })
+
+        # 点群ペアを取得
+        points_1 = self.get_lidar(sample_idx, subdir='-1')  # サブディレクトリ -1
+        points_2 = self.get_lidar(sample_idx, subdir='-2')  # サブディレクトリ -2
+        
+        input_dict['points_1'] = points_1
+        input_dict['points_2'] = points_2
 
         data_dict = self.prepare_data(data_dict=input_dict)
         return data_dict

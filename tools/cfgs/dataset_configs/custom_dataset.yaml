@@ -11,6 +11,11 @@ DATA_PATH: '/home/nogu/OpenPCDet/data/custom'
 # south
 # POINT_CLOUD_RANGE: [11, -40, -10, 59, 48, 0]
 
+# POINT_CLOUD_RANGE: {
+#     'points_1': [36, -204, -2.5, 84, -156, 6.5],
+#     'points_2': [36, -204, -2.5, 84, -156, 6.5],
+# }
+
 POINT_CLOUD_RANGE: [36, -204, -2.5, 84, -156, 6.5]
 
 
