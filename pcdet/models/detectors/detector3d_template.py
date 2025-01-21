@@ -5,7 +5,7 @@ import torch.nn as nn
 import numpy as np
 from ...ops.iou3d_nms import iou3d_nms_utils
 from ...utils.spconv_utils import find_all_spconv_keys
-from .. import backbones_2d, backbones_3d, dense_heads, roi_heads
+from .. import backbones_2d, backbones_3d, dense_heads, roi_heads, integration
 from ..backbones_2d import map_to_bev
 from ..backbones_3d import pfe, vfe
 from ..model_utils import model_nms_utils
@@ -22,7 +22,7 @@ class Detector3DTemplate(nn.Module):
 
         self.module_topology = [
             'vfe', 'backbone_3d', 'map_to_bev_module', 'pfe',
-            'backbone_2d', 'dense_head',  'point_head', 'roi_head'
+            'backbone_2d', 'dense_head',  'point_head', 'roi_head', 'integration'
         ]
 
     @property
@@ -81,6 +81,52 @@ class Detector3DTemplate(nn.Module):
         model_info_dict['backbone_channels'] = backbone_3d_module.backbone_channels \
             if hasattr(backbone_3d_module, 'backbone_channels') else None
         return backbone_3d_module, model_info_dict
+    
+    # BACKBONE_3Dの各部分をyamlで定義可能にするための関数(first, second)
+    def build_backbone_3d_first(self, model_info_dict):
+        if self.model_cfg.get('BACKBONE_3D_FIRST', None) is None:
+            return None, model_info_dict
+
+        backbone_3d_module = backbones_3d.__all__[self.model_cfg.BACKBONE_3D_FIRST.NAME](
+            model_cfg=self.model_cfg.BACKBONE_3D_FIRST,
+            input_channels=model_info_dict['num_point_features'],
+            grid_size=model_info_dict['grid_size'],
+            voxel_size=model_info_dict['voxel_size'],
+            point_cloud_range=model_info_dict['point_cloud_range']
+        )
+        model_info_dict['module_list'].append(backbone_3d_module)
+        model_info_dict['num_point_features'] = backbone_3d_module.num_point_features
+        model_info_dict['backbone_channels'] = backbone_3d_module.backbone_channels \
+            if hasattr(backbone_3d_module, 'backbone_channels') else None
+        return backbone_3d_module, model_info_dict
+    
+    def build_backbone_3d_second(self, model_info_dict):
+        if self.model_cfg.get('BACKBONE_3D_SECOND', None) is None:
+            return None, model_info_dict
+
+        backbone_3d_module = backbones_3d.__all__[self.model_cfg.BACKBONE_3D_SECOND.NAME](
+            model_cfg=self.model_cfg.BACKBONE_3D_SECOND,
+            input_channels=model_info_dict['num_point_features'],
+            grid_size=model_info_dict['grid_size'],
+            voxel_size=model_info_dict['voxel_size'],
+            point_cloud_range=model_info_dict['point_cloud_range']
+        )
+        model_info_dict['module_list'].append(backbone_3d_module)
+        model_info_dict['num_point_features'] = backbone_3d_module.num_point_features
+        model_info_dict['backbone_channels'] = backbone_3d_module.backbone_channels \
+            if hasattr(backbone_3d_module, 'backbone_channels') else None
+        return backbone_3d_module, model_info_dict
+    
+    # 統合用モジュールの追加
+    def build_integration(self, model_info_dict):
+        if self.model_cfg.get('INTEGRATION', None) is None:
+            return None, model_info_dict
+
+        integration_module = integration.__all__[self.model_cfg.INTEGRATION.NAME](
+            model_cfg=self.model_cfg.INTEGRATION,
+        )
+        model_info_dict['module_list'].append(integration_module)
+        return integration_module, model_info_dict
 
     def build_map_to_bev_module(self, model_info_dict):
         if self.model_cfg.get('MAP_TO_BEV', None) is None:
