@@ -86,12 +86,12 @@ class DataProcessor(object):
 
         for key in ['points_1', 'points_2']:  # 複数点群を処理
             if data_dict.get(key, None) is not None:
-                mask = common_utils.mask_points_by_range(data_dict[key], self.point_cloud_range)
+                mask = common_utils.mask_points_by_range(data_dict[key], self.point_cloud_range[key])
                 data_dict[key] = data_dict[key][mask]
 
         if data_dict.get('gt_boxes', None) is not None and config.REMOVE_OUTSIDE_BOXES and self.training:
             mask = box_utils.mask_boxes_outside_range_numpy(
-                data_dict['gt_boxes'], self.point_cloud_range, min_num_corners=config.get('min_num_corners', 1), 
+                data_dict['gt_boxes'], self.point_cloud_range['integration'], min_num_corners=config.get('min_num_corners', 1), 
                 use_center_to_filter=config.get('USE_CENTER_TO_FILTER', True)
             )
             data_dict['gt_boxes'] = data_dict['gt_boxes'][mask]
@@ -149,26 +149,26 @@ class DataProcessor(object):
             # to avoid pickling issues in multiprocess spawn
             return partial(self.transform_points_to_voxels, config=config)
 
-        if self.voxel_generator is None:
-            self.voxel_generator = VoxelGeneratorWrapper(
-                vsize_xyz=config.VOXEL_SIZE,
-                coors_range_xyz=self.point_cloud_range,
-                num_point_features=self.num_point_features,
-                max_num_points_per_voxel=config.MAX_POINTS_PER_VOXEL,
-                max_num_voxels=config.MAX_NUMBER_OF_VOXELS[self.mode],
-            )
-
-        # # 'points_1'と'points_2'ごとにvoxel_generatorを生成
         # if self.voxel_generator is None:
-        #     self.voxel_generator = {}
-        #     for key in ['points_1', 'points_2']:
-        #         self.voxel_generator[key] = VoxelGeneratorWrapper(
-        #             vsize_xyz=config.VOXEL_SIZE,
-        #             coors_range_xyz=self.point_cloud_range[key],
-        #             num_point_features=self.num_point_features,
-        #             max_num_points_per_voxel=config.MAX_POINTS_PER_VOXEL,
-        #             max_num_voxels=config.MAX_NUMBER_OF_VOXELS[self.mode],
-        #         )
+        #     self.voxel_generator = VoxelGeneratorWrapper(
+        #         vsize_xyz=config.VOXEL_SIZE,
+        #         coors_range_xyz=self.point_cloud_range,
+        #         num_point_features=self.num_point_features,
+        #         max_num_points_per_voxel=config.MAX_POINTS_PER_VOXEL,
+        #         max_num_voxels=config.MAX_NUMBER_OF_VOXELS[self.mode],
+        #     )
+
+        # 'points_1'と'points_2'ごとにvoxel_generatorを生成
+        if self.voxel_generator is None:
+            self.voxel_generator = {}
+            for key in ['points_1', 'points_2']:
+                self.voxel_generator[key] = VoxelGeneratorWrapper(
+                    vsize_xyz=config.VOXEL_SIZE,
+                    coors_range_xyz=self.point_cloud_range[key],
+                    num_point_features=self.num_point_features,
+                    max_num_points_per_voxel=config.MAX_POINTS_PER_VOXEL,
+                    max_num_voxels=config.MAX_NUMBER_OF_VOXELS[self.mode],
+                )
 
         # points = data_dict['points']
         # voxel_output = self.voxel_generator.generate(points)

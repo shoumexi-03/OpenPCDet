@@ -64,6 +64,39 @@ class Detector3DTemplate(nn.Module):
         model_info_dict['num_point_features'] = vfe_module.get_output_feature_dim()
         model_info_dict['module_list'].append(vfe_module)
         return vfe_module, model_info_dict
+    
+    # 各点群用のVFEモジュールを追加
+    def build_vfe_1(self, model_info_dict):
+        if self.model_cfg.get('VFE_1', None) is None:
+            return None, model_info_dict
+
+        vfe_module = vfe.__all__[self.model_cfg.VFE_1.NAME](
+            model_cfg=self.model_cfg.VFE_1,
+            num_point_features=model_info_dict['num_rawpoint_features'],
+            point_cloud_range=model_info_dict['point_cloud_range']['points_1'],
+            voxel_size=model_info_dict['voxel_size'],
+            grid_size=model_info_dict['grid_size'],
+            depth_downsample_factor=model_info_dict['depth_downsample_factor']
+        )
+        model_info_dict['num_point_features'] = vfe_module.get_output_feature_dim()
+        model_info_dict['module_list'].append(vfe_module)
+        return vfe_module, model_info_dict
+    
+    def build_vfe_2(self, model_info_dict):
+        if self.model_cfg.get('VFE_2', None) is None:
+            return None, model_info_dict
+
+        vfe_module = vfe.__all__[self.model_cfg.VFE_2.NAME](
+            model_cfg=self.model_cfg.VFE_2,
+            num_point_features=model_info_dict['num_rawpoint_features'],
+            point_cloud_range=model_info_dict['point_cloud_range']['points_2'],
+            voxel_size=model_info_dict['voxel_size'],
+            grid_size=model_info_dict['grid_size'],
+            depth_downsample_factor=model_info_dict['depth_downsample_factor']
+        )
+        model_info_dict['num_point_features'] = vfe_module.get_output_feature_dim()
+        model_info_dict['module_list'].append(vfe_module)
+        return vfe_module, model_info_dict
 
     def build_backbone_3d(self, model_info_dict):
         if self.model_cfg.get('BACKBONE_3D', None) is None:
@@ -83,16 +116,33 @@ class Detector3DTemplate(nn.Module):
         return backbone_3d_module, model_info_dict
     
     # BACKBONE_3Dの各部分をyamlで定義可能にするための関数(first, second)
-    def build_backbone_3d_first(self, model_info_dict):
-        if self.model_cfg.get('BACKBONE_3D_FIRST', None) is None:
+    def build_backbone_3d_first_1(self, model_info_dict):
+        if self.model_cfg.get('BACKBONE_3D_FIRST_1', None) is None:
             return None, model_info_dict
 
         backbone_3d_module = backbones_3d.__all__[self.model_cfg.BACKBONE_3D_FIRST.NAME](
-            model_cfg=self.model_cfg.BACKBONE_3D_FIRST,
+            model_cfg=self.model_cfg.BACKBONE_3D_FIRST_1,
             input_channels=model_info_dict['num_point_features'],
             grid_size=model_info_dict['grid_size'],
             voxel_size=model_info_dict['voxel_size'],
-            point_cloud_range=model_info_dict['point_cloud_range']
+            point_cloud_range=model_info_dict['point_cloud_range']['points_1']
+        )
+        model_info_dict['module_list'].append(backbone_3d_module)
+        model_info_dict['num_point_features'] = backbone_3d_module.num_point_features
+        model_info_dict['backbone_channels'] = backbone_3d_module.backbone_channels \
+            if hasattr(backbone_3d_module, 'backbone_channels') else None
+        return backbone_3d_module, model_info_dict
+    
+    def build_backbone_3d_first_2(self, model_info_dict):
+        if self.model_cfg.get('BACKBONE_3D_FIRST_2', None) is None:
+            return None, model_info_dict
+
+        backbone_3d_module = backbones_3d.__all__[self.model_cfg.BACKBONE_3D_FIRST.NAME](
+            model_cfg=self.model_cfg.BACKBONE_3D_FIRST_2,
+            input_channels=model_info_dict['num_point_features'],
+            grid_size=model_info_dict['grid_size'],
+            voxel_size=model_info_dict['voxel_size'],
+            point_cloud_range=model_info_dict['point_cloud_range']['points_2']
         )
         model_info_dict['module_list'].append(backbone_3d_module)
         model_info_dict['num_point_features'] = backbone_3d_module.num_point_features
@@ -109,7 +159,7 @@ class Detector3DTemplate(nn.Module):
             input_channels=model_info_dict['num_point_features'],
             grid_size=model_info_dict['grid_size'],
             voxel_size=model_info_dict['voxel_size'],
-            point_cloud_range=model_info_dict['point_cloud_range']
+            point_cloud_range=model_info_dict['point_cloud_range']['integration']
         )
         model_info_dict['module_list'].append(backbone_3d_module)
         model_info_dict['num_point_features'] = backbone_3d_module.num_point_features
@@ -159,7 +209,7 @@ class Detector3DTemplate(nn.Module):
         pfe_module = pfe.__all__[self.model_cfg.PFE.NAME](
             model_cfg=self.model_cfg.PFE,
             voxel_size=model_info_dict['voxel_size'],
-            point_cloud_range=model_info_dict['point_cloud_range'],
+            point_cloud_range=model_info_dict['point_cloud_range']['integration'],
             num_bev_features=model_info_dict['num_bev_features'],
             num_rawpoint_features=model_info_dict['num_rawpoint_features']
         )
@@ -177,7 +227,7 @@ class Detector3DTemplate(nn.Module):
             num_class=self.num_class if not self.model_cfg.DENSE_HEAD.CLASS_AGNOSTIC else 1,
             class_names=self.class_names,
             grid_size=model_info_dict['grid_size'],
-            point_cloud_range=model_info_dict['point_cloud_range'],
+            point_cloud_range=model_info_dict['point_cloud_range']['integration'],
             predict_boxes_when_training=self.model_cfg.get('ROI_HEAD', False),
             voxel_size=model_info_dict.get('voxel_size', False)
         )
@@ -210,7 +260,7 @@ class Detector3DTemplate(nn.Module):
             model_cfg=self.model_cfg.ROI_HEAD,
             input_channels=model_info_dict['num_point_features'],
             backbone_channels= model_info_dict.get('backbone_channels', None),
-            point_cloud_range=model_info_dict['point_cloud_range'],
+            point_cloud_range=model_info_dict['point_cloud_range']['integration'],
             voxel_size=model_info_dict['voxel_size'],
             num_class=self.num_class if not self.model_cfg.ROI_HEAD.CLASS_AGNOSTIC else 1,
         )
