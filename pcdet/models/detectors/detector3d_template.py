@@ -174,6 +174,8 @@ class Detector3DTemplate(nn.Module):
 
         integration_module = integration.__all__[self.model_cfg.INTEGRATION.NAME](
             model_cfg=self.model_cfg.INTEGRATION,
+            voxel_size=model_info_dict['voxel_size'],
+            point_cloud_range=model_info_dict['point_cloud_range'],
         )
         model_info_dict['module_list'].append(integration_module)
         return integration_module, model_info_dict

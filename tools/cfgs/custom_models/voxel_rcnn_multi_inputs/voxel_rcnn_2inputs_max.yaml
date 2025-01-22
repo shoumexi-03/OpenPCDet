@@ -74,6 +74,7 @@ MODEL:
 
     INTEGRATION:
         NAME: Integration_Max
+        VOXEL_SCALE: [1, 1, 1] # 畳み込みのストライドの大きさだけボクセルを大きくする必要がある
 
     BACKBONE_3D_SECOND:
         NAME: VoxelBackBone8x_From2
