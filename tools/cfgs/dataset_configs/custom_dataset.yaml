@@ -38,6 +38,43 @@ POINT_CLOUD_RANGE: {
 #     'BICYCLE': 'Cyclist',
 #     'PEDESTRIAN': 'Pedestrian',
 # }
+# MAP_CLASS_TO_KITTI: {
+#     'Car': 'Car',
+#     'Bus': 'Car',
+#     'TrashCan': 'Car',
+#     'Scooter': 'Car',
+#     'Pedestrian': 'Pedestrian',
+#     'Van': 'Car',
+#     'Truck': 'Car',
+#     'BicycleRider': 'Cyclist',
+#     'ScooterRider': 'Cyclist',
+#     'MotorcyleRider': 'Cyclist',
+#     'LongVehicle': 'Car',
+#     'ConstructionCart': 'Car',
+# }
+MAP_CLASS_TO_KITTI: {
+    "Car": "Car",
+    "PoliceCar": "Car",
+    "LongVehicle": "Car",
+
+    "ScooterRider": "Pedestrian",
+    "Pedestrian": "Pedestrian",
+    "BicycleRider": "Pedestrian",
+    "MotorcyleRider": "Pedestrian",
+    "Scooter": "Pedestrian",
+    "Motorcycle": "Pedestrian",
+    "Child": "Pedestrian",
+    "RoadWorker": "Pedestrian",
+    "Bicycle": "Pedestrian",
+
+    "TrashCan": "Truck",
+    "Van": "Truck",
+    "Bus": "Truck",
+    "ConcreteTruck": "Truck",
+    "Truck": "Truck",
+    "FireHydrant": "Truck",
+    "ConstructionCart": "Truck"
+}
 
 DATA_SPLIT: {
     'train': train,

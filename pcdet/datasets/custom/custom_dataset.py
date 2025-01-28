@@ -31,6 +31,7 @@ class CustomDataset(DatasetTemplate):
 
         self.custom_infos = []
         self.include_custom_data(self.mode)
+        self.map_class_to_kitti = self.dataset_cfg.MAP_CLASS_TO_KITTI
         self.ext = ext
 
 
@@ -378,11 +379,31 @@ class CustomDataset(DatasetTemplate):
         if 'annos' not in self.custom_infos[0]:
             return None, {}
         
-        from .kitti_object_eval_python import eval as kitti_eval
+        # from .kitti_object_eval_python import eval as kitti_eval
+
+        # eval_det_annos = copy.deepcopy(det_annos)
+        # eval_gt_annos = [copy.deepcopy(info['annos']) for info in self.custom_infos]
+        # ap_result_str, ap_dict = kitti_eval.get_official_eval_result(eval_gt_annos, eval_det_annos, class_names)
+
+        def kitti_eval(eval_det_annos, eval_gt_annos, map_name_to_kitti):
+            from ..kitti.kitti_object_eval_python import eval as kitti_eval
+            from ..kitti import kitti_utils
+
+            kitti_utils.transform_annotations_to_kitti_format(eval_det_annos, map_name_to_kitti=map_name_to_kitti)
+            kitti_utils.transform_annotations_to_kitti_format(
+                eval_gt_annos, map_name_to_kitti=map_name_to_kitti,
+                info_with_fakelidar=self.dataset_cfg.get('INFO_WITH_FAKELIDAR', False)
+            )
+            kitti_class_names = [map_name_to_kitti[x] for x in class_names]
+            ap_result_str, ap_dict = kitti_eval.get_official_eval_result(
+                gt_annos=eval_gt_annos, dt_annos=eval_det_annos, current_classes=kitti_class_names
+            )
+            return ap_result_str, ap_dict
 
         eval_det_annos = copy.deepcopy(det_annos)
         eval_gt_annos = [copy.deepcopy(info['annos']) for info in self.custom_infos]
-        ap_result_str, ap_dict = kitti_eval.get_official_eval_result(eval_gt_annos, eval_det_annos, class_names)
+
+        ap_result_str, ap_dict = kitti_eval(eval_det_annos, eval_gt_annos, self.map_class_to_kitti)
 
         return ap_result_str, ap_dict
         
@@ -509,8 +530,9 @@ if __name__=='__main__':
         ROOT_DIR = (Path(__file__).resolve().parent / '../../../').resolve()
         create_custom_infos(
             dataset_cfg=dataset_cfg,
-            class_names=['Car', 'Pedestrian', 'Cyclist'],
+            # class_names=['Car', 'Pedestrian', 'Cyclist'],
             # class_names=['Car'],
+            class_names=['Car', 'Pedestrian', 'Truck'],
             data_path=ROOT_DIR / 'data' / 'custom',
             save_path=ROOT_DIR / 'data' / 'custom'
         )
