@@ -12,9 +12,9 @@ DATA_PATH: '/home/nogu/OpenPCDet/data/custom'
 # POINT_CLOUD_RANGE: [11, -40, -10, 59, 48, 0]
 
 POINT_CLOUD_RANGE: {
-    'points_1': [-15, -29, -7, 33, 39, 2],
-    'points_2': [10, -184, -2.5, 58, -136, 6.5],
-    'integration': [10, -204, -2.5, 84, -136, 6.5],
+    'points_1': [-15, -31, -7, 33, 41, 2],
+    'points_2': [-30, -28, -5, 34, 28, 4],
+    'integration': [-15, -31, -7, 59, 41, 2],
 }
 
 # POINT_CLOUD_RANGE: [36, -204, -2.5, 84, -156, 6.5]
@@ -54,7 +54,6 @@ POINT_CLOUD_RANGE: {
 # }
 MAP_CLASS_TO_KITTI: {
     "Car": "Car",
-    "PoliceCar": "Car",
     "LongVehicle": "Car",
 
     "ScooterRider": "Pedestrian",
@@ -62,17 +61,11 @@ MAP_CLASS_TO_KITTI: {
     "BicycleRider": "Pedestrian",
     "MotorcyleRider": "Pedestrian",
     "Scooter": "Pedestrian",
-    "Motorcycle": "Pedestrian",
-    "Child": "Pedestrian",
-    "RoadWorker": "Pedestrian",
-    "Bicycle": "Pedestrian",
 
     "TrashCan": "Truck",
     "Van": "Truck",
     "Bus": "Truck",
-    "ConcreteTruck": "Truck",
     "Truck": "Truck",
-    "FireHydrant": "Truck",
     "ConstructionCart": "Truck"
 }
 

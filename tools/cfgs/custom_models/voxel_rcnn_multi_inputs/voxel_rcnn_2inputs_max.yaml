@@ -105,7 +105,7 @@ MODEL:
         ANCHOR_GENERATOR_CONFIG: [
             {
                 'class_name': 'Car',
-                'anchor_sizes': [[2.08, 4.68, 1.72]],  # w, l, h
+                'anchor_sizes': [[2.07, 4.63, 1.69]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,
@@ -115,7 +115,7 @@ MODEL:
             },
             {
                 'class_name': 'Bus',
-                'anchor_sizes': [[3.07, 12.95, 3.45]],  # w, l, h
+                'anchor_sizes': [[3.07, 12.98, 3.45]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,
@@ -125,7 +125,7 @@ MODEL:
             },
             {
                 'class_name': 'TrashCan',
-                'anchor_sizes': [[2.95, 8.58, 2.55]],  # w, l, h
+                'anchor_sizes': [[2.95, 8.67, 2.54]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,
@@ -135,7 +135,7 @@ MODEL:
             },
             {
                 'class_name': 'Scooter',
-                'anchor_sizes': [[0.81, 0.82, 1.86]],  # w, l, h
+                'anchor_sizes': [[0.80, 0.78, 1.76]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,
@@ -145,7 +145,7 @@ MODEL:
             },
             {
                 'class_name': 'Pedestrian',
-                'anchor_sizes': [[0.73, 0.72, 1.74]],  # w, l, h
+                'anchor_sizes': [[0.72, 0.70, 1.72]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,
@@ -155,7 +155,7 @@ MODEL:
             },
             {
                 'class_name': 'Van',
-                'anchor_sizes': [[2.44, 6.16, 2.49]],  # w, l, h
+                'anchor_sizes': [[2.40, 6.11, 2.45]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,
@@ -165,7 +165,7 @@ MODEL:
             },
             {
                 'class_name': 'Truck',
-                'anchor_sizes': [[2.30, 5.81, 2.10]],  # w, l, h
+                'anchor_sizes': [[2.31, 5.83, 2.09]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,
@@ -175,7 +175,7 @@ MODEL:
             },
             {
                 'class_name': 'BicycleRider',
-                'anchor_sizes': [[0.81, 1.70, 1.72]],  # w, l, h
+                'anchor_sizes': [[0.79, 1.68, 1.73]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,
@@ -185,7 +185,7 @@ MODEL:
             },
             {
                 'class_name': 'ScooterRider',
-                'anchor_sizes': [[0.75, 1.03, 1.82]],  # w, l, h
+                'anchor_sizes': [[0.77, 1.03, 1.83]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,
@@ -195,7 +195,7 @@ MODEL:
             },
             {
                 'class_name': 'MotorcyleRider',
-                'anchor_sizes': [[0.83, 1.71, 1.74]],  # w, l, h
+                'anchor_sizes': [[0.83, 1.70, 1.74]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,
@@ -215,7 +215,7 @@ MODEL:
             },
             {
                 'class_name': 'ConstructionCart',
-                'anchor_sizes': [[3.19, 0.73, 3.48]],  # w, l, h
+                'anchor_sizes': [[3.19, 0.73, 3.489]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,
