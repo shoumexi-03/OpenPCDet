@@ -237,7 +237,7 @@ class CustomDataset(DatasetTemplate):
             # Get current scene info
             info = infos[k]
             sample_idx = info['point_cloud']['lidar_idx']
-            points = self.get_lidar(sample_idx, False)
+            points = self.get_lidar(sample_idx, False, subdir='-1')
             annos = info['annos']
             names = annos['name']
             bbox = annos['bbox']
@@ -470,8 +470,8 @@ class CustomDataset(DatasetTemplate):
         #     })
 
         # 点群ペアを取得
-        points_1 = self.get_lidar(sample_idx, subdir='-1')  # サブディレクトリ -1
-        points_2 = self.get_lidar(sample_idx, subdir='-2')  # サブディレクトリ -2
+        points_1 = self.get_lidar(sample_idx, True, subdir='-1')  # サブディレクトリ -1
+        points_2 = self.get_lidar(sample_idx, True, subdir='-2')  # サブディレクトリ -2
         
         input_dict['points_1'] = points_1
         input_dict['points_2'] = points_2
