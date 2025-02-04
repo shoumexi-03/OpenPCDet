@@ -1,16 +1,22 @@
+# CLASS_NAMES: [
+#     'Car',
+#     'Bus',
+#     'TrashCan',
+#     'Scooter',
+#     'Pedestrian',
+#     'Van',
+#     'Truck',
+#     'BicycleRider',
+#     'ScooterRider',
+#     'MotorcyleRider',
+#     'LongVehicle',
+#     'ConstructionCart'
+# ]
 CLASS_NAMES: [
     'Car',
-    'Bus',
     'TrashCan',
     'Scooter',
-    'Pedestrian',
-    'Van',
-    'Truck',
-    'BicycleRider',
-    'ScooterRider',
-    'MotorcyleRider',
-    'LongVehicle',
-    'ConstructionCart'
+    'Pedestrian'
 ]
 
 
@@ -215,7 +221,7 @@ MODEL:
             },
             {
                 'class_name': 'ConstructionCart',
-                'anchor_sizes': [[3.19, 0.73, 3.489]],  # w, l, h
+                'anchor_sizes': [[3.19, 0.73, 3.49]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,

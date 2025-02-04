@@ -21,8 +21,9 @@ class Detector3DTemplate(nn.Module):
         self.register_buffer('global_step', torch.LongTensor(1).zero_())
 
         self.module_topology = [
-            'vfe', 'backbone_3d', 'map_to_bev_module', 'pfe',
-            'backbone_2d', 'dense_head',  'point_head', 'roi_head', 'integration'
+            'vfe', 'vfe_1', 'vfe_2', 'backbone_3d', 'backbone_3d_first_1', 'backbone_3d_first_2', 
+            'integration', 'backbone_3d_second', 
+            'map_to_bev_module', 'pfe', 'backbone_2d', 'dense_head',  'point_head', 'roi_head',
         ]
 
     @property
@@ -33,10 +34,15 @@ class Detector3DTemplate(nn.Module):
         self.global_step += 1
 
     def build_networks(self):
+        num_point_features = {
+            'points_1': self.dataset.point_feature_encoder.num_point_features,
+            'points_2': self.dataset.point_feature_encoder.num_point_features,
+            'integration': self.dataset.point_feature_encoder.num_point_features,
+        }
         model_info_dict = {
             'module_list': [],
             'num_rawpoint_features': self.dataset.point_feature_encoder.num_point_features,
-            'num_point_features': self.dataset.point_feature_encoder.num_point_features,
+            'num_point_features': num_point_features,
             'grid_size': self.dataset.grid_size,
             'point_cloud_range': self.dataset.point_cloud_range,
             'voxel_size': self.dataset.voxel_size,
@@ -75,10 +81,10 @@ class Detector3DTemplate(nn.Module):
             num_point_features=model_info_dict['num_rawpoint_features'],
             point_cloud_range=model_info_dict['point_cloud_range']['points_1'],
             voxel_size=model_info_dict['voxel_size'],
-            grid_size=model_info_dict['grid_size'],
+            grid_size=model_info_dict['grid_size']['points_1'],
             depth_downsample_factor=model_info_dict['depth_downsample_factor']
         )
-        model_info_dict['num_point_features'] = vfe_module.get_output_feature_dim()
+        model_info_dict['num_point_features']['points_1'] = vfe_module.get_output_feature_dim()
         model_info_dict['module_list'].append(vfe_module)
         return vfe_module, model_info_dict
     
@@ -91,10 +97,10 @@ class Detector3DTemplate(nn.Module):
             num_point_features=model_info_dict['num_rawpoint_features'],
             point_cloud_range=model_info_dict['point_cloud_range']['points_2'],
             voxel_size=model_info_dict['voxel_size'],
-            grid_size=model_info_dict['grid_size'],
+            grid_size=model_info_dict['grid_size']['points_2'],
             depth_downsample_factor=model_info_dict['depth_downsample_factor']
         )
-        model_info_dict['num_point_features'] = vfe_module.get_output_feature_dim()
+        model_info_dict['num_point_features']['points_2'] = vfe_module.get_output_feature_dim()
         model_info_dict['module_list'].append(vfe_module)
         return vfe_module, model_info_dict
 
@@ -120,34 +126,34 @@ class Detector3DTemplate(nn.Module):
         if self.model_cfg.get('BACKBONE_3D_FIRST_1', None) is None:
             return None, model_info_dict
 
-        backbone_3d_module = backbones_3d.__all__[self.model_cfg.BACKBONE_3D_FIRST.NAME](
+        backbone_3d_module = backbones_3d.__all__[self.model_cfg.BACKBONE_3D_FIRST_1.NAME](
             model_cfg=self.model_cfg.BACKBONE_3D_FIRST_1,
-            input_channels=model_info_dict['num_point_features'],
-            grid_size=model_info_dict['grid_size'],
+            input_channels=model_info_dict['num_point_features']['points_1'],
+            grid_size=model_info_dict['grid_size']['points_1'],
             voxel_size=model_info_dict['voxel_size'],
             point_cloud_range=model_info_dict['point_cloud_range']['points_1']
         )
         model_info_dict['module_list'].append(backbone_3d_module)
-        model_info_dict['num_point_features'] = backbone_3d_module.num_point_features
-        model_info_dict['backbone_channels'] = backbone_3d_module.backbone_channels \
-            if hasattr(backbone_3d_module, 'backbone_channels') else None
+        model_info_dict['num_point_features']['points_1'] = backbone_3d_module.num_point_features
+        # model_info_dict['backbone_channels'] = backbone_3d_module.backbone_channels \
+        #     if hasattr(backbone_3d_module, 'backbone_channels') else None
         return backbone_3d_module, model_info_dict
     
     def build_backbone_3d_first_2(self, model_info_dict):
         if self.model_cfg.get('BACKBONE_3D_FIRST_2', None) is None:
             return None, model_info_dict
 
-        backbone_3d_module = backbones_3d.__all__[self.model_cfg.BACKBONE_3D_FIRST.NAME](
+        backbone_3d_module = backbones_3d.__all__[self.model_cfg.BACKBONE_3D_FIRST_2.NAME](
             model_cfg=self.model_cfg.BACKBONE_3D_FIRST_2,
-            input_channels=model_info_dict['num_point_features'],
-            grid_size=model_info_dict['grid_size'],
+            input_channels=model_info_dict['num_point_features']['points_2'],
+            grid_size=model_info_dict['grid_size']['points_2'],
             voxel_size=model_info_dict['voxel_size'],
             point_cloud_range=model_info_dict['point_cloud_range']['points_2']
         )
         model_info_dict['module_list'].append(backbone_3d_module)
-        model_info_dict['num_point_features'] = backbone_3d_module.num_point_features
-        model_info_dict['backbone_channels'] = backbone_3d_module.backbone_channels \
-            if hasattr(backbone_3d_module, 'backbone_channels') else None
+        model_info_dict['num_point_features']['points_2'] = backbone_3d_module.num_point_features
+        # model_info_dict['backbone_channels'] = backbone_3d_module.backbone_channels \
+        #     if hasattr(backbone_3d_module, 'backbone_channels') else None
         return backbone_3d_module, model_info_dict
     
     def build_backbone_3d_second(self, model_info_dict):
@@ -156,15 +162,16 @@ class Detector3DTemplate(nn.Module):
 
         backbone_3d_module = backbones_3d.__all__[self.model_cfg.BACKBONE_3D_SECOND.NAME](
             model_cfg=self.model_cfg.BACKBONE_3D_SECOND,
-            input_channels=model_info_dict['num_point_features'],
-            grid_size=model_info_dict['grid_size'],
+            input_channels=model_info_dict['num_point_features']['integration'],
+            grid_size=model_info_dict['grid_size']['integration'],
             voxel_size=model_info_dict['voxel_size'],
             point_cloud_range=model_info_dict['point_cloud_range']['integration']
         )
         model_info_dict['module_list'].append(backbone_3d_module)
-        model_info_dict['num_point_features'] = backbone_3d_module.num_point_features
+        model_info_dict['num_point_features']['integration'] = backbone_3d_module.num_point_features
         model_info_dict['backbone_channels'] = backbone_3d_module.backbone_channels \
             if hasattr(backbone_3d_module, 'backbone_channels') else None
+        print(model_info_dict['backbone_channels'])
         return backbone_3d_module, model_info_dict
     
     # 統合用モジュールの追加
@@ -176,8 +183,10 @@ class Detector3DTemplate(nn.Module):
             model_cfg=self.model_cfg.INTEGRATION,
             voxel_size=model_info_dict['voxel_size'],
             point_cloud_range=model_info_dict['point_cloud_range'],
+            num_point_features=model_info_dict['num_point_features']
         )
         model_info_dict['module_list'].append(integration_module)
+        model_info_dict['num_point_features']['integration'] = integration_module.num_point_features['integration']
         return integration_module, model_info_dict
 
     def build_map_to_bev_module(self, model_info_dict):
@@ -186,7 +195,7 @@ class Detector3DTemplate(nn.Module):
 
         map_to_bev_module = map_to_bev.__all__[self.model_cfg.MAP_TO_BEV.NAME](
             model_cfg=self.model_cfg.MAP_TO_BEV,
-            grid_size=model_info_dict['grid_size']
+            grid_size=model_info_dict['grid_size']['integration'],
         )
         model_info_dict['module_list'].append(map_to_bev_module)
         model_info_dict['num_bev_features'] = map_to_bev_module.num_bev_features
@@ -216,7 +225,7 @@ class Detector3DTemplate(nn.Module):
             num_rawpoint_features=model_info_dict['num_rawpoint_features']
         )
         model_info_dict['module_list'].append(pfe_module)
-        model_info_dict['num_point_features'] = pfe_module.num_point_features
+        model_info_dict['num_point_features']['integration'] = pfe_module.num_point_features
         model_info_dict['num_point_features_before_fusion'] = pfe_module.num_point_features_before_fusion
         return pfe_module, model_info_dict
 
@@ -228,7 +237,7 @@ class Detector3DTemplate(nn.Module):
             input_channels=model_info_dict['num_bev_features'] if 'num_bev_features' in model_info_dict else self.model_cfg.DENSE_HEAD.INPUT_FEATURES,
             num_class=self.num_class if not self.model_cfg.DENSE_HEAD.CLASS_AGNOSTIC else 1,
             class_names=self.class_names,
-            grid_size=model_info_dict['grid_size'],
+            grid_size=model_info_dict['grid_size']['integration'],
             point_cloud_range=model_info_dict['point_cloud_range']['integration'],
             predict_boxes_when_training=self.model_cfg.get('ROI_HEAD', False),
             voxel_size=model_info_dict.get('voxel_size', False)
@@ -243,7 +252,7 @@ class Detector3DTemplate(nn.Module):
         if self.model_cfg.POINT_HEAD.get('USE_POINT_FEATURES_BEFORE_FUSION', False):
             num_point_features = model_info_dict['num_point_features_before_fusion']
         else:
-            num_point_features = model_info_dict['num_point_features']
+            num_point_features = model_info_dict['num_point_features']['integration']
 
         point_head_module = dense_heads.__all__[self.model_cfg.POINT_HEAD.NAME](
             model_cfg=self.model_cfg.POINT_HEAD,
@@ -260,7 +269,7 @@ class Detector3DTemplate(nn.Module):
             return None, model_info_dict
         point_head_module = roi_heads.__all__[self.model_cfg.ROI_HEAD.NAME](
             model_cfg=self.model_cfg.ROI_HEAD,
-            input_channels=model_info_dict['num_point_features'],
+            input_channels=model_info_dict['num_point_features']['integration'],
             backbone_channels= model_info_dict.get('backbone_channels', None),
             point_cloud_range=model_info_dict['point_cloud_range']['integration'],
             voxel_size=model_info_dict['voxel_size'],

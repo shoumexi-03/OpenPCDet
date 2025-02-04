@@ -19,6 +19,8 @@ def transform_coordinates(x_conv_points_2, voxel_size, voxel_scale, point_cloud_
     features = x_conv_points_2.features  # 元の特徴量
 
     # ボクセルスケールを適用
+    voxel_size = np.array(voxel_size)
+    voxel_scale = np.array(voxel_scale)
     voxel_size = voxel_size * voxel_scale
 
     # ステップ 1: グリッド座標を物理座標に変換
@@ -29,8 +31,22 @@ def transform_coordinates(x_conv_points_2, voxel_size, voxel_scale, point_cloud_
     new_physical_coords = (transform_matrix @ physical_coords_h.T).T[:, :3]  # 新しい物理座標
 
     # ステップ 3: 新しいインデックスを計算
-    new_spatial_shape = np.ceil((point_cloud_range['integration'][3:6] - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)
-    new_indices = np.floor((new_physical_coords - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)
+    # new_spatial_shape = np.ceil((point_cloud_range['integration'][3:6] - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)
+    # new_indices = np.floor((new_physical_coords - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)
+
+    grid_size = np.floor((point_cloud_range['integration'][3:6] - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)[[2, 1, 0]]
+    new_indices = np.floor((new_physical_coords - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)[:, [2, 1, 0]]
+    valid_mask = np.ones(indices.shape[0], dtype=bool)
+
+    for i in range(indices.shape[1]):
+        c = np.floor((new_physical_coords[:, i] - point_cloud_range['integration'][i]) / voxel_size[i]).astype(int)
+        valid_mask &= (c >= 0) & (c < grid_size[i])
+        new_indices[:, i] = c
+
+    new_indices = new_indices[valid_mask]
+    features = features[valid_mask]
+    new_spatial_shape = grid_size.tolist()
+    batch_indices_filtered = x_conv_points_2.indices[:, :1][valid_mask]
 
     # # 範囲外を削除する場合
     # # 範囲外のフィルタリング
@@ -53,8 +69,8 @@ def transform_coordinates(x_conv_points_2, voxel_size, voxel_scale, point_cloud_
     # ステップ 5: 新しい SparseConvTensor を作成
     new_sparse_tensor = spconv.SparseConvTensor(
         features=features,
-        indices=torch.cat([x_conv_points_2.indices[:, :1], new_indices_torch], dim=1),  # バッチ情報を追加
-        spatial_shape=new_spatial_shape.tolist(),  # リスト形式に変換
+        indices=torch.cat([batch_indices_filtered, new_indices_torch], dim=1),  # バッチ情報を追加
+        spatial_shape=new_spatial_shape,
         batch_size=x_conv_points_2.batch_size
     )
 
@@ -67,14 +83,30 @@ def adjust_sparse_tensor_range(x_conv_points_1, voxel_size, voxel_scale, point_c
     features = x_conv_points_1.features  # 特徴量
 
     # ボクセルスケールを適用
+    voxel_size = np.array(voxel_size)
+    voxel_scale = np.array(voxel_scale)
     voxel_size = voxel_size * voxel_scale
 
     # 元の物理座標を計算
     physical_coords = indices * voxel_size + point_cloud_range['points_1'][0:3] + voxel_size / 2
 
     # 新しい範囲に基づくインデックスを計算
-    new_spatial_shape = np.ceil((point_cloud_range['integration'][3:6] - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)
-    new_indices = np.floor((physical_coords - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)
+    # new_spatial_shape = np.ceil((point_cloud_range['integration'][3:6] - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)
+    # new_indices = np.floor((physical_coords - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)
+
+    grid_size = np.floor((point_cloud_range['integration'][3:6] - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)[[2, 1, 0]]
+    new_indices = np.floor((physical_coords - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)[:, [2, 1, 0]]
+    valid_mask = np.ones(indices.shape[0], dtype=bool)
+
+    for i in range(indices.shape[1]):
+        c = np.floor((physical_coords[:, i] - point_cloud_range['integration'][i]) / voxel_size[i]).astype(int)
+        valid_mask &= (c >= 0) & (c < grid_size[i])
+        new_indices[:, i] = c
+
+    new_indices = new_indices[valid_mask]
+    features = features[valid_mask]
+    new_spatial_shape = grid_size.tolist()
+    batch_indices_filtered = x_conv_points_1.indices[:, :1][valid_mask]
 
     # # 範囲外を削除する場合
     # # 範囲外のフィルタリング
@@ -97,8 +129,9 @@ def adjust_sparse_tensor_range(x_conv_points_1, voxel_size, voxel_scale, point_c
     # 新しい SparseConvTensor を作成
     new_sparse_tensor = spconv.SparseConvTensor(
         features=features,
-        indices=torch.cat([x_conv_points_1.indices[:, :1], new_indices_torch], dim=1),  # バッチ情報を追加
-        spatial_shape=new_spatial_shape.tolist(),  # リスト形式に変換
+        # indices=torch.cat([x_conv_points_1.indices[:, :1], new_indices_torch], dim=1),  # バッチ情報を追加
+        indices=torch.cat([batch_indices_filtered, new_indices_torch], dim=1),  # バッチ情報を追加
+        spatial_shape=new_spatial_shape,
         batch_size=x_conv_points_1.batch_size
     )
 

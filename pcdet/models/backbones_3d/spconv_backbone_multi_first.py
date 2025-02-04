@@ -76,13 +76,13 @@ class VoxelBackBone8x_Upto1_Multi(nn.Module):
             norm_fn(128),
             nn.ReLU(),
         )
-        self.num_point_features = 128
-        self.backbone_channels = {
-            'x_conv1': 16,
-            'x_conv2': 32,
-            'x_conv3': 64,
-            'x_conv4': 64
-        }
+        self.num_point_features = 16
+        # self.backbone_channels = {
+        #     'x_conv1': 16,
+        #     'x_conv2': 32,
+        #     'x_conv3': 64,
+        #     'x_conv4': 64
+        # }
 
     def forward(self, batch_dict):
         """
@@ -97,6 +97,7 @@ class VoxelBackBone8x_Upto1_Multi(nn.Module):
         """
 
         # print("VoxelBackBone8x_Upto1")
+        # print(self.model_cfg.INPUT_INDEX)
 
         # voxel_features, voxel_coords = batch_dict['voxel_features'], batch_dict['voxel_coords']
         voxel_features, voxel_coords = batch_dict[f'voxel_features_{self.model_cfg.INPUT_INDEX}'], batch_dict[f'voxel_coords_{self.model_cfg.INPUT_INDEX}']
@@ -113,6 +114,10 @@ class VoxelBackBone8x_Upto1_Multi(nn.Module):
         x = self.conv_input(input_sp_tensor)
 
         x_conv1 = self.conv1(x)
+
+        # print(f'Type of x_conv1: {type(x_conv1)}')
+        # print(f'x_conv1.shape: {x_conv1.spatial_shape}')
+        # print(f'x_conv1.batch_size: {x_conv1.batch_size}')
 
         # batch_dictにx_conv1を追加
         # batch_dict['x_conv1'] = x_conv1

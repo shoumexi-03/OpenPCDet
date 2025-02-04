@@ -56,32 +56,76 @@ class DataAugmentor(object):
     def random_world_flip(self, data_dict=None, config=None):
         if data_dict is None:
             return partial(self.random_world_flip, config=config)
-        gt_boxes, points = data_dict['gt_boxes'], data_dict['points']
+        gt_boxes, points_1, points_2 = data_dict['gt_boxes'], data_dict['points_1'], data_dict['points_2']
+
+        transform_matrix = np.array([
+            [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
+            [-6.28552900e-01, -7.75314141e-01,  6.10074928e-02,  7.68650390e+00],
+            [ 5.11275041e-02,  3.71212911e-02,  9.97927931e-01, -6.12326037e-01],
+            [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,  1.00000000e+00]
+        ])
+        if points_2.shape[1] > 3:
+            points_2_features = points_2[:, 3:].astype(np.float32) # Extract features
+        else:
+            points_2_features = None
+        points_2_hom = np.hstack((points_2[:, :3], np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
+        points_2_transformed = (transform_matrix @ points_2_hom.T).T[:, :3].astype(np.float32)  # Apply transformation
+        if points_2_features is not None:
+            points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
+
         for cur_axis in config['ALONG_AXIS_LIST']:
             assert cur_axis in ['x', 'y']
-            gt_boxes, points, enable = getattr(augmentor_utils, 'random_flip_along_%s' % cur_axis)(
-                gt_boxes, points, return_flip=True
+            gt_boxes, points_1, points_2_transformed, enable = getattr(augmentor_utils, 'random_flip_along_%s' % cur_axis)(
+                gt_boxes, points_1, points_2_transformed, return_flip=True
             )
             data_dict['flip_%s'%cur_axis] = enable
             if 'roi_boxes' in data_dict.keys():
                 num_frame, num_rois,dim = data_dict['roi_boxes'].shape
-                roi_boxes, _, _ = getattr(augmentor_utils, 'random_flip_along_%s' % cur_axis)(
+                roi_boxes, _, _, _ = getattr(augmentor_utils, 'random_flip_along_%s' % cur_axis)(
                 data_dict['roi_boxes'].reshape(-1,dim), np.zeros([1,3]), return_flip=True, enable=enable
                 )
                 data_dict['roi_boxes'] = roi_boxes.reshape(num_frame, num_rois,dim)
 
+        if points_2_transformed.shape[1] > 3:
+            points_2_features = points_2_transformed[:, 3:].astype(np.float32)
+        else:
+            points_2_features = None
+        points_2_transformed_hom = np.hstack((points_2_transformed[:, :3], np.ones((points_2_transformed.shape[0], 1))))
+        points_2 = (np.linalg.inv(transform_matrix) @ points_2_transformed_hom.T).T[:, :3].astype(np.float32)
+        if points_2_features is not None:
+            points_2 = np.hstack((points_2, points_2_features))
+
         data_dict['gt_boxes'] = gt_boxes
-        data_dict['points'] = points
+        data_dict['points_1'] = points_1
+        data_dict['points_2'] = points_2
         return data_dict
 
     def random_world_rotation(self, data_dict=None, config=None):
         if data_dict is None:
             return partial(self.random_world_rotation, config=config)
         rot_range = config['WORLD_ROT_ANGLE']
+
+        points_1, points_2 = data_dict['points_1'], data_dict['points_2']
+
+        transform_matrix = np.array([
+            [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
+            [-6.28552900e-01, -7.75314141e-01,  6.10074928e-02,  7.68650390e+00],
+            [ 5.11275041e-02,  3.71212911e-02,  9.97927931e-01, -6.12326037e-01],
+            [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,  1.00000000e+00]
+        ])
+        if points_2.shape[1] > 3:
+            points_2_features = points_2[:, 3:].astype(np.float32) # Extract features
+        else:
+            points_2_features = None
+        points_2_hom = np.hstack((points_2[:, :3], np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
+        points_2_transformed = (transform_matrix @ points_2_hom.T).T[:, :3].astype(np.float32)  # Apply transformation
+        if points_2_features is not None:
+            points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
+
         if not isinstance(rot_range, list):
             rot_range = [-rot_range, rot_range]
-        gt_boxes, points, noise_rot = augmentor_utils.global_rotation(
-            data_dict['gt_boxes'], data_dict['points'], rot_range=rot_range, return_rot=True
+        gt_boxes, points_1, points_2_transformed, noise_rot = augmentor_utils.global_rotation(
+            data_dict['gt_boxes'], points_1, points_2_transformed, rot_range=rot_range, return_rot=True
         )
         if 'roi_boxes' in data_dict.keys():
             num_frame, num_rois,dim = data_dict['roi_boxes'].shape
@@ -89,8 +133,18 @@ class DataAugmentor(object):
             data_dict['roi_boxes'].reshape(-1, dim), np.zeros([1, 3]), rot_range=rot_range, return_rot=True, noise_rotation=noise_rot)
             data_dict['roi_boxes'] = roi_boxes.reshape(num_frame, num_rois,dim)
 
+        if points_2_transformed.shape[1] > 3:
+            points_2_features = points_2_transformed[:, 3:].astype(np.float32)
+        else:
+            points_2_features = None
+        points_2_transformed_hom = np.hstack((points_2_transformed[:, :3], np.ones((points_2_transformed.shape[0], 1))))
+        points_2 = (np.linalg.inv(transform_matrix) @ points_2_transformed_hom.T).T[:, :3].astype(np.float32)
+        if points_2_features is not None:
+            points_2 = np.hstack((points_2, points_2_features))
+
         data_dict['gt_boxes'] = gt_boxes
-        data_dict['points'] = points
+        data_dict['points_1'] = points_1
+        data_dict['points_2'] = points_2
         data_dict['noise_rot'] = noise_rot
         return data_dict
 
@@ -98,18 +152,45 @@ class DataAugmentor(object):
         if data_dict is None:
             return partial(self.random_world_scaling, config=config)
         
+        points_1, points_2 = data_dict['points_1'], data_dict['points_2']
+
+        transform_matrix = np.array([
+            [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
+            [-6.28552900e-01, -7.75314141e-01,  6.10074928e-02,  7.68650390e+00],
+            [ 5.11275041e-02,  3.71212911e-02,  9.97927931e-01, -6.12326037e-01],
+            [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,  1.00000000e+00]
+        ])
+        if points_2.shape[1] > 3:
+            points_2_features = points_2[:, 3:].astype(np.float32) # Extract features
+        else:
+            points_2_features = None
+        points_2_hom = np.hstack((points_2[:, :3], np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
+        points_2_transformed = (transform_matrix @ points_2_hom.T).T[:, :3].astype(np.float32)  # Apply transformation
+        if points_2_features is not None:
+            points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
+        
         if 'roi_boxes' in data_dict.keys():
-            gt_boxes, roi_boxes, points, noise_scale = augmentor_utils.global_scaling_with_roi_boxes(
-                data_dict['gt_boxes'], data_dict['roi_boxes'], data_dict['points'], config['WORLD_SCALE_RANGE'], return_scale=True
+            gt_boxes, roi_boxes, points_1, points_2_transformed, noise_scale = augmentor_utils.global_scaling_with_roi_boxes(
+                data_dict['gt_boxes'], data_dict['roi_boxes'], points_1, points_2_transformed, config['WORLD_SCALE_RANGE'], return_scale=True
             )
             data_dict['roi_boxes'] = roi_boxes
         else:
-            gt_boxes, points, noise_scale = augmentor_utils.global_scaling(
-                data_dict['gt_boxes'], data_dict['points'], config['WORLD_SCALE_RANGE'], return_scale=True
+            gt_boxes, point_1, points_2_transformed, noise_scale = augmentor_utils.global_scaling(
+                data_dict['gt_boxes'], points_1, points_2_transformed, config['WORLD_SCALE_RANGE'], return_scale=True
             )
 
+        if points_2_transformed.shape[1] > 3:
+            points_2_features = points_2_transformed[:, 3:].astype(np.float32)
+        else:
+            points_2_features = None
+        points_2_transformed_hom = np.hstack((points_2_transformed[:, :3], np.ones((points_2_transformed.shape[0], 1))))
+        points_2 = (np.linalg.inv(transform_matrix) @ points_2_transformed_hom.T).T[:, :3].astype(np.float32)
+        if points_2_features is not None:
+            points_2 = np.hstack((points_2, points_2_features))
+
         data_dict['gt_boxes'] = gt_boxes
-        data_dict['points'] = points
+        data_dict['points_1'] = points_1
+        data_dict['points_2'] = points_2
         data_dict['noise_scale'] = noise_scale
         return data_dict
 

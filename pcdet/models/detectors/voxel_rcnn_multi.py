@@ -10,9 +10,15 @@ class VoxelRCNN_Multi(Detector3DTemplate):
         self.module_list = self.build_networks()
 
     def forward(self, batch_dict):
+        # print("VoxelRCNN_Multi")
         # print(batch_dict)
+        # print("points_1", batch_dict["points_1"].shape)
+        # print("points_2", batch_dict["points_2"].shape)
         for cur_module in self.module_list:
+            # print(cur_module.model_cfg.NAME)
             batch_dict = cur_module(batch_dict)
+            # print("points_1", batch_dict["points_1"].shape)
+            # print("points_2", batch_dict["points_2"].shape)
 
         if self.training:
             loss, tb_dict, disp_dict = self.get_training_loss()

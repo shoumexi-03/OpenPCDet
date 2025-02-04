@@ -197,7 +197,7 @@ class CustomDataset(DatasetTemplate):
         """
         # サブディレクトリの指定を反映
         if getitem == True:
-            lidar_file = self.root_split_path + '/velodyne/' + subdir + ('%s.bin' % idx)
+            lidar_file = self.root_split_path + '/velodyne/' + subdir + ('/%s.bin' % idx)
         else:
             lidar_file = self.root_split_path / 'velodyne' / subdir / ('%s.bin' % idx)
         
@@ -221,23 +221,51 @@ class CustomDataset(DatasetTemplate):
         import torch
 
         # Specify the direction
-        database_save_path = Path(self.root_path) / ('gt_database' if split == 'train' else ('gt_database_%s' % split))
+        database_save_path_1 = Path(self.root_path) / ('gt_database_1' if split == 'train' else ('gt_database_1_%s' % split))
+        database_save_path_2 = Path(self.root_path) / ('gt_database_2' if split == 'train' else ('gt_database_2_%s' % split))
         db_info_save_path = Path(self.root_path) / ('custom_dbinfos_%s.pkl' % split)
 
-        database_save_path.mkdir(parents=True, exist_ok=True)
+        database_save_path_1.mkdir(parents=True, exist_ok=True)
+        database_save_path_2.mkdir(parents=True, exist_ok=True)
         all_db_infos = {}
 
         # Open 'custom_train_info.pkl'
         with open(info_path, 'rb') as f:
             infos = pickle.load(f)
 
+        # Define the transformation matrix for points_2 -> box coordinates
+        transform_matrix = np.array([
+            [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
+            [-6.28552900e-01, -7.75314141e-01,  6.10074928e-02,  7.68650390e+00],
+            [ 5.11275041e-02,  3.71212911e-02,  9.97927931e-01, -6.12326037e-01],
+            [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,  1.00000000e+00]
+        ])
+
         # For each .bin file
         for k in range(len(infos)):
             print('gt_database sample: %d/%d' % (k + 1, len(infos)))
+
             # Get current scene info
             info = infos[k]
             sample_idx = info['point_cloud']['lidar_idx']
-            points = self.get_lidar(sample_idx, False, subdir='-1')
+            points_1 = self.get_lidar(sample_idx, False, subdir='-1')
+            points_2 = self.get_lidar(sample_idx, False, subdir='-2')
+
+            #　値の型を確認
+            print("points_1 type: ", points_1.dtype)
+            print("points_2 type: ", points_2.dtype)
+
+            # Transform points_2 to the box coordinate system
+            if points_2.shape[1] > 3:
+                points_2_features = points_2[:, 3:].astype(np.float32) # Extract features
+            else:
+                points_2_features = None
+            points_2_hom = np.hstack((points_2[:, :3], np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
+            points_2_transformed = (transform_matrix @ points_2_hom.T).T[:, :3].astype(np.float32)  # Apply transformation
+            if points_2_features is not None:
+                points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
+            print("points_2_transformed type: ", points_2_transformed.dtype)
+
             annos = info['annos']
             names = annos['name']
             bbox = annos['bbox']
@@ -245,42 +273,71 @@ class CustomDataset(DatasetTemplate):
             #gt_boxes = np.array([[17.1300, 10.6600 ,-2.3000,  5.0000,   2.0000,   2.0000,  -2.6200]])
 
             num_obj = gt_boxes.shape[0]
-            print("points0:3 : ",points[:, 0:3])
-            print("points0:3 shape: ",points[:, 0:3].shape)
-            print("torch.from_numpy(points[:, 0:3])",torch.from_numpy(points[:, 0:3]))
-            print("torch.from_numpy(points[:, 0:3]) shape",torch.from_numpy(points[:, 0:3]).shape)
-            print("torch.from_numpy(gt_boxes)",torch.from_numpy(gt_boxes).float())
-            print("torch.from_numpy(gt_boxes) shape",torch.from_numpy(gt_boxes).shape)
-            point_indices = roiaware_pool3d_utils.points_in_boxes_cpu(
-                torch.from_numpy(points[:, 0:3]), torch.from_numpy(gt_boxes)
-            ).numpy()  # (nboxes, npoints)
-            if np.any(point_indices != 0):
-                print("There is at least one non-zero value.")
+            # print("points0:3 : ",points[:, 0:3])
+            # print("points0:3 shape: ",points[:, 0:3].shape)
+            # print("torch.from_numpy(points[:, 0:3])",torch.from_numpy(points[:, 0:3]))
+            # print("torch.from_numpy(points[:, 0:3]) shape",torch.from_numpy(points[:, 0:3]).shape)
+            # print("torch.from_numpy(gt_boxes)",torch.from_numpy(gt_boxes).float())
+            # print("torch.from_numpy(gt_boxes) shape",torch.from_numpy(gt_boxes).shape)
+            # point_indices = roiaware_pool3d_utils.points_in_boxes_cpu(
+            #     torch.from_numpy(points[:, 0:3]), torch.from_numpy(gt_boxes)
+            # ).numpy()  # (nboxes, npoints)
+            # if np.any(point_indices != 0):
+            #     print("There is at least one non-zero value.")
             for i in range(num_obj):
-                print('point_indices : ' , (point_indices[i]))
-                print('point_indices shape: ' , (point_indices[i].shape))
+                # print('point_indices : ' , (point_indices[i]))
+                # print('point_indices shape: ' , (point_indices[i].shape))
                 print('gt_boxes : ' , (gt_boxes[i]))
                 print('gt_boxes shape: ' , (gt_boxes[i].shape))
-                filename = '%s_%s_%d.bin' % (sample_idx, names[i], i)
-                filepath = database_save_path / filename
-                gt_points = points[point_indices[i] > 0]
+                filename_1 = '%s_%s_%d_1.bin' % (sample_idx, names[i], i)
+                filename_2 = '%s_%s_%d_2.bin' % (sample_idx, names[i], i)
+                filepath_1 = database_save_path_1 / filename_1
+                filepath_2 = database_save_path_2 / filename_2
 
-                gt_points[:, :3] -= gt_boxes[i, :3]
+                # Extract points inside the GT box for both point clouds
+                point_indices_1 = roiaware_pool3d_utils.points_in_boxes_cpu(
+                    torch.from_numpy(points_1[:, :3]), torch.from_numpy(gt_boxes[i:i+1])  # 1つのボックスのみ渡す
+                ).numpy()
+
+                point_indices_2 = roiaware_pool3d_utils.points_in_boxes_cpu(
+                    torch.from_numpy(points_2_transformed[:, :3]), torch.from_numpy(gt_boxes[i:i+1])  # 1つのボックスのみ渡す
+                ).numpy()
+
+                # Get GT points
+                gt_points_1 = points_1[point_indices_1[0] > 0]
+                gt_points_2 = points_2_transformed[point_indices_2[0] > 0]
+
+                # Normalize GT points by subtracting box center
+                gt_points_1[:, :3] -= gt_boxes[i, :3]
+                gt_points_2[:, :3] -= gt_boxes[i, :3]
                 
-                if gt_points.shape[0] == 0:
-                    print("hello world11")
-                with open(filepath, 'w') as f:
-                    gt_points.tofile(f)
+                # Save GT points if they exist
+                if gt_points_1.shape[0] > 0:
+                    with open(filepath_1, 'w') as f:
+                        gt_points_1.tofile(f)
+
+                if gt_points_2.shape[0] > 0:
+                    with open(filepath_2, 'w') as f:
+                        gt_points_2.tofile(f)
 
                 if (used_classes is None) or names[i] in used_classes:
-                    db_path = str(filepath.relative_to(self.root_path))  # gt_database/xxxxx.bin
-                    db_info = {'name': names[i], 'path': db_path, 'gt_idx': i,
-                               'box3d_lidar': gt_boxes[i], 'num_points_in_gt': gt_points.shape[0],
-                               'bbox': bbox[i]}
+                    db_path_1 = str(filepath_1.relative_to(self.root_path))
+                    db_info_1 = {
+                        'name': names[i], 'path': db_path_1, 'gt_idx': i,
+                        'box3d_lidar': gt_boxes[i], 'num_points_in_gt': gt_points_1.shape[0]
+                    }
+
+                    db_path_2 = str(filepath_2.relative_to(self.root_path))
+                    db_info_2 = {
+                        'name': names[i], 'path': db_path_2, 'gt_idx': i,
+                        'box3d_lidar': gt_boxes[i], 'num_points_in_gt': gt_points_2.shape[0]
+                    }
+
                     if names[i] in all_db_infos:
-                        all_db_infos[names[i]].append(db_info)
+                        all_db_infos[names[i]].append(db_info_1)
+                        all_db_infos[names[i]].append(db_info_2)
                     else:
-                        all_db_infos[names[i]] = [db_info]
+                        all_db_infos[names[i]] = [db_info_1, db_info_2]
 
         # Output the num of all classes in database
         for k, v in all_db_infos.items():

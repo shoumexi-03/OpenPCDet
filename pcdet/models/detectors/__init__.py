@@ -46,7 +46,7 @@ __all__ = {
     'VoxelRCNN_VFE_Server': VoxelRCNN_VFE_SERVER,
     'VoxelRCNN_SC_Compress_Server': VoxelRCNN_SC_Compress_Server,
     'VoxelRCNN_SC_Compress_Edge': VoxelRCNN_SC_Compress_Edge,
-    'VoexlRCNN_Multi': VoxelRCNN_Multi,
+    'VoxelRCNN_Multi': VoxelRCNN_Multi,
     'CenterPoint': CenterPoint,
     'PillarNet': PillarNet,
     'PVRCNNPlusPlus': PVRCNNPlusPlus,

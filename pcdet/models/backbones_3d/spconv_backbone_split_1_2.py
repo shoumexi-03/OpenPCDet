@@ -264,6 +264,13 @@ class VoxelBackBone8x_From2(nn.Module):
         # [200, 176, 5] -> [200, 176, 2]
         out = self.conv_out(x_conv4)
 
+        # # shape
+        # print(f'x_conv1.shape: {x_conv1.spatial_shape}')
+        # print(f'x_conv2.shape: {x_conv2.spatial_shape}')
+        # print(f'x_conv3.shape: {x_conv3.spatial_shape}')
+        # print(f'x_conv4.shape: {x_conv4.spatial_shape}')
+        # print(f'out.shape: {out.spatial_shape}')
+
         batch_dict.update({
             'encoded_spconv_tensor': out,
             'encoded_spconv_tensor_stride': 8

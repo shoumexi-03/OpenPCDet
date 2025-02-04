@@ -12,9 +12,9 @@ DATA_PATH: '/home/nogu/OpenPCDet/data/custom'
 # POINT_CLOUD_RANGE: [11, -40, -10, 59, 48, 0]
 
 POINT_CLOUD_RANGE: {
-    'points_1': [-15, -31, -7, 33, 41, 2],
+    'points_1': [-14, -31, -7, 34, 41, 2],
     'points_2': [-30, -28, -5, 34, 28, 4],
-    'integration': [-15, -31, -7, 59, 41, 2],
+    'integration': [-14, -31, -7, 58, 41, 2],
 }
 
 # POINT_CLOUD_RANGE: [36, -204, -2.5, 84, -156, 6.5]

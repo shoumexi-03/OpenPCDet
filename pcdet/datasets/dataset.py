@@ -180,6 +180,7 @@ class DatasetTemplate(torch_data.Dataset):
                 voxel_num_points: optional (num_voxels)
                 ...
         """
+        # print('prepare_data')
         if self.training:
             assert 'gt_boxes' in data_dict, 'gt_boxes should be provided for training'
             gt_boxes_mask = np.array([n in self.class_names for n in data_dict['gt_names']], dtype=np.bool_)
@@ -206,7 +207,9 @@ class DatasetTemplate(torch_data.Dataset):
             if data_dict.get('gt_boxes2d', None) is not None:
                 data_dict['gt_boxes2d'] = data_dict['gt_boxes2d'][selected]
 
-        if data_dict.get('points', None) is not None:
+        # if data_dict.get('points', None) is not None:
+        #     data_dict = self.point_feature_encoder.forward(data_dict)
+        if data_dict.get('points_1', None) is not None and data_dict.get('points_2', None) is not None:
             data_dict = self.point_feature_encoder.forward(data_dict)
 
         data_dict = self.data_processor.forward(
@@ -232,20 +235,31 @@ class DatasetTemplate(torch_data.Dataset):
         batch_size_ratio = 1
 
         for key, val in data_dict.items():
+            # print(key)
             try:
-                if key in ['voxels', 'voxel_num_points']:
+                if key in ['voxels_points_1', 'voxels_points_2', 'voxel_num_points_points_1', 'voxel_num_points_points_2']:
                     if isinstance(val[0], list):
                         batch_size_ratio = len(val[0])
                         val = [i for item in val for i in item]
+                    # # keyがvoxels_points_1か2の場合、shapeを確認
+                    # if key == 'voxels_points_1' or key == 'voxels_points_2':
+                    #     print(f'key: {key}')
+                    #     print(val[0].shape)
+                    #     print(val)
                     ret[key] = np.concatenate(val, axis=0)
                 # elif key in ['points', 'voxel_coords']:
-                elif key in ['points_1', 'points_2', 'voxel_coords']: # 入力点群2つに対応
+                elif key in ['points_1', 'points_2', 'voxel_coords_points_1', 'voxel_coords_points_2']: # 入力点群2つに対応
                     coors = []
                     if isinstance(val[0], list):
                         val =  [i for item in val for i in item]
                     for i, coor in enumerate(val):
                         coor_pad = np.pad(coor, ((0, 0), (1, 0)), mode='constant', constant_values=i)
                         coors.append(coor_pad)
+                    # # keyがpoints_1か2の場合、shapeを確認
+                    # if key == 'points_1' or key == 'points_2':
+                    #     print(f'key: {key}')
+                    #     print(val[0].shape)
+                    #     print(val)
                     ret[key] = np.concatenate(coors, axis=0)
                 elif key in ['gt_boxes']:
                     max_gt = max([len(x) for x in val])

@@ -77,6 +77,7 @@ class DataProcessor(object):
             self.data_processor_queue.append(cur_processor)
 
     def mask_points_and_boxes_outside_range(self, data_dict=None, config=None):
+        # print("data_processor.py: mask_points_and_boxes_outside_range")
         if data_dict is None:
             return partial(self.mask_points_and_boxes_outside_range, config=config)
 
@@ -98,6 +99,7 @@ class DataProcessor(object):
         return data_dict
 
     def shuffle_points(self, data_dict=None, config=None):
+        # print("data_processor.py: shuffle_points")
         if data_dict is None:
             return partial(self.shuffle_points, config=config)
 
@@ -110,6 +112,7 @@ class DataProcessor(object):
                 points = data_dict[key]
                 shuffle_idx = np.random.permutation(points.shape[0])
                 points = points[shuffle_idx]
+                # print(f"Shuffle {key} points Shape: {points.shape}")
                 data_dict[key] = points
 
         return data_dict
@@ -141,10 +144,16 @@ class DataProcessor(object):
         return points_yflip, points_xflip, points_xyflip
 
     def transform_points_to_voxels(self, data_dict=None, config=None):
-        print(data_dict)
+        # print("data_processor.py: transform_points_to_voxels")
+        # print(data_dict)
         if data_dict is None:
             # grid_size = (self.point_cloud_range[3:6] - self.point_cloud_range[0:3]) / np.array(config.VOXEL_SIZE)
             # self.grid_size = np.round(grid_size).astype(np.int64)
+            grid_size_dict = {}
+            for key, value in self.point_cloud_range.items():
+                grid_size = (value[3:6] - value[0:3]) / np.array(config.VOXEL_SIZE)
+                grid_size_dict[key] = np.round(grid_size).astype(np.int64)
+            self.grid_size = grid_size_dict
             self.voxel_size = config.VOXEL_SIZE
             # just bind the config, we will create the VoxelGeneratorWrapper later,
             # to avoid pickling issues in multiprocess spawn
@@ -203,11 +212,11 @@ class DataProcessor(object):
 
         for key in ['points_1', 'points_2']:  # 複数点群を処理
             points = data_dict[key]
-            voxel_output = self.voxel_generator.generate(points)
+            voxel_output = self.voxel_generator[key].generate(points)
             voxels, coordinates, num_points = voxel_output
 
-            if not data_dict['use_lead_xyz']:
-                voxels = voxels[..., 3:]
+            # if not data_dict['use_lead_xyz']:
+            #     voxels = voxels[..., 3:]
 
             data_dict[f'voxels_{key}'] = voxels
             data_dict[f'voxel_coords_{key}'] = coordinates
@@ -352,7 +361,7 @@ class DataProcessor(object):
 
         Returns:
         """
-
+        # print("data_processor.py: forward")
         for cur_processor in self.data_processor_queue:
             data_dict = cur_processor(data_dict=data_dict)
 
