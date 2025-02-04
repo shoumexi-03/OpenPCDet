@@ -49,9 +49,11 @@ def get_coor_colors(obj_labels):
     return label_rgba
 
 
-def draw_scenes(points, gt_boxes=None, ref_boxes=None, ref_labels=None, ref_scores=None, point_colors=None, draw_origin=True):
-    if isinstance(points, torch.Tensor):
-        points = points.cpu().numpy()
+def draw_scenes(points_1, points_2, gt_boxes=None, ref_boxes=None, ref_labels=None, ref_scores=None, point_colors=None, draw_origin=True):
+    if isinstance(points_1, torch.Tensor):
+        points_1 = points_1.cpu().numpy()
+    if isinstance(points_2, torch.Tensor):
+        points_2 = points_2.cpu().numpy()
     if isinstance(gt_boxes, torch.Tensor):
         gt_boxes = gt_boxes.cpu().numpy()
     if isinstance(ref_boxes, torch.Tensor):
@@ -60,22 +62,31 @@ def draw_scenes(points, gt_boxes=None, ref_boxes=None, ref_labels=None, ref_scor
     vis = open3d.visualization.Visualizer()
     vis.create_window()
 
-    vis.get_render_option().point_size = 1.0
-    vis.get_render_option().background_color = np.zeros(3)
+    vis.get_render_option().point_size = 3.0
+    # vis.get_render_option().background_color = np.zeros(3)
+    vis.get_render_option().background_color = np.ones(3)
 
     # draw origin
     if draw_origin:
         axis_pcd = open3d.geometry.TriangleMesh.create_coordinate_frame(size=1.0, origin=[0, 0, 0])
         vis.add_geometry(axis_pcd)
 
-    pts = open3d.geometry.PointCloud()
-    pts.points = open3d.utility.Vector3dVector(points[:, :3])
+    # pts = open3d.geometry.PointCloud()
+    # pts.points = open3d.utility.Vector3dVector(points[:, :3])
+    pts_1 = open3d.geometry.PointCloud()
+    pts_1.points = open3d.utility.Vector3dVector(points_1[:, :3])
+    pts_2 = open3d.geometry.PointCloud()
+    pts_2.points = open3d.utility.Vector3dVector(points_2[:, :3])
 
-    vis.add_geometry(pts)
-    if point_colors is None:
-        pts.colors = open3d.utility.Vector3dVector(np.ones((points.shape[0], 3)))
-    else:
-        pts.colors = open3d.utility.Vector3dVector(point_colors)
+    # vis.add_geometry(pts)
+    vis.add_geometry(pts_1)
+    vis.add_geometry(pts_2)
+    # if point_colors is None:
+    #     pts.colors = open3d.utility.Vector3dVector(np.ones((points.shape[0], 3)))
+    # else:
+    #     pts.colors = open3d.utility.Vector3dVector(point_colors)
+    pts_1.colors = open3d.utility.Vector3dVector([[1, 0, 0] for _ in range(points_1.shape[0])])
+    pts_2.colors = open3d.utility.Vector3dVector([[0, 1, 0] for _ in range(points_2.shape[0])])
 
     if gt_boxes is not None:
         vis = draw_box(vis, gt_boxes, (0, 0, 1))

@@ -207,13 +207,17 @@ def main():
                 points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
 
             # points_1 と points_2_transformed を結合
-            points = np.vstack((data_dict['points_1'].cpu().numpy(), points_2_transformed))
+            # points = np.vstack((data_dict['points_1'].cpu().numpy(), points_2_transformed))
             # points = np.vstack((data_dict['points_1'].cpu().numpy(), points_2))
             # points = np.vstack((data_dict['raw_points_1'].cpu().numpy().squeeze(0), points_2_transformed)).astype(np.float32)
 
             # Visualize
+            # V.draw_scenes(
+            #     points=points[:, 1:], ref_boxes=selected_boxes,
+            #     ref_scores=selected_scores, ref_labels=selected_labels
+            #     )
             V.draw_scenes(
-                points=points[:, 1:], ref_boxes=selected_boxes,
+                points_1=data_dict['points_1'][:, 1:], points_2=points_2_transformed[:, 1:], ref_boxes=selected_boxes,
                 ref_scores=selected_scores, ref_labels=selected_labels
                 )
 
