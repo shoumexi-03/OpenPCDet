@@ -1,23 +1,23 @@
-# CLASS_NAMES: [
-#     'Car',
-#     'Bus',
-#     'TrashCan',
-#     'Scooter',
-#     'Pedestrian',
-#     'Van',
-#     'Truck',
-#     'BicycleRider',
-#     'ScooterRider',
-#     'MotorcyleRider',
-#     'LongVehicle',
-#     'ConstructionCart'
-# ]
 CLASS_NAMES: [
     'Car',
+    'Bus',
     'TrashCan',
     'Scooter',
-    'Pedestrian'
+    'Pedestrian',
+    'Van',
+    'Truck',
+    'BicycleRider',
+    'ScooterRider',
+    'MotorcyleRider',
+    'LongVehicle',
+    'ConstructionCart'
 ]
+# CLASS_NAMES: [
+#     'Car',
+#     'TrashCan',
+#     'Scooter',
+#     'Pedestrian'
+# ]
 
 
 DATA_CONFIG:

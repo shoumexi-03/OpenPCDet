@@ -63,9 +63,9 @@ class DemoDataset(DatasetTemplate):
             ])
 
             points_2_features = points_2[:, 3]
-            points_2_hom = np.hstack(points_2[:, :3], np.ones(points_2.shape[0]))
+            points_2_hom = np.hstack((points_2[:, :3], np.ones((points_2.shape[0], 1))))
             points_2_transformed = np.dot(transform_matrix, points_2_hom.T).T[:, :3].astype(np.float32)
-            points_2_transformed = np.hstack(points_2_transformed, points_2_features).astype(np.float32)
+            points_2_transformed = np.hstack((points_2_transformed, points_2_features[:, np.newaxis])).astype(np.float32)
             points = np.vstack([points_1, points_2_transformed])
         elif self.ext == '.npy':
             points = np.load(self.sample_file_list[index])
@@ -173,10 +173,10 @@ def main():
                 print(f"Label: {selected_labels[i]}")
                 print("---------------")
 
-            # V.draw_scenes(
-            #     points=data_dict['points'][:, 1:], ref_boxes=selected_boxes,
-            #     ref_scores=selected_scores, ref_labels=selected_labels
-            #     )
+            V.draw_scenes(
+                points=data_dict['points'][:, 1:], ref_boxes=selected_boxes,
+                ref_scores=selected_scores, ref_labels=selected_labels
+                )
 
             # if not OPEN3D_FLAG:
             #     mlab.show(stop=True)
