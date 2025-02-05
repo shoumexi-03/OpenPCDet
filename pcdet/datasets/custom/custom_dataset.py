@@ -164,7 +164,7 @@ class CustomDataset(DatasetTemplate):
 
     def get_label(self, idx):
         # get labels
-        label_file = self.root_split_path / 'label_2' / ('%s.txt' % idx)
+        label_file = self.root_split_path / 'label' / ('%s.txt' % idx)
         assert label_file.exists()
         return object3d_custom.get_objects_from_label(label_file)
 
@@ -196,9 +196,9 @@ class CustomDataset(DatasetTemplate):
         ])
 
         points_2_features = points_2[:, 3]
-        points_2_hom = np.hstack(points_2[:, :3], np.ones(points_2.shape[0]))
+        points_2_hom = np.hstack((points_2[:, :3], np.ones((points_2.shape[0], 1))))
         points_2_transformed = np.dot(transform_matrix, points_2_hom.T).T[:, :3].astype(np.float32)
-        points_2_transformed = np.hstack(points_2_transformed, points_2_features).astype(np.float32)
+        points_2_transformed = np.hstack((points_2_transformed, points_2_features[:, np.newaxis])).astype(np.float32)
         points = np.vstack([points_1, points_2_transformed])
 
         return points

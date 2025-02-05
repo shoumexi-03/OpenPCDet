@@ -25,6 +25,7 @@ from .voxel_rcnn_VFE import VoxelRCNN_VFE_EDGE
 from .voxel_rcnn_VFE import VoxelRCNN_VFE_SERVER
 from .voxel_rcnn_sc_compress import VoxelRCNN_SC_Compress_Server
 from .voxel_rcnn_sc_compress import VoxelRCNN_SC_Compress_Edge
+from .voxel_rcnn_merged import VoxelRCNN_Merged
 
 __all__ = {
     'Detector3DTemplate': Detector3DTemplate,
@@ -45,6 +46,7 @@ __all__ = {
     'VoxelRCNN_VFE_Server': VoxelRCNN_VFE_SERVER,
     'VoxelRCNN_SC_Compress_Server': VoxelRCNN_SC_Compress_Server,
     'VoxelRCNN_SC_Compress_Edge': VoxelRCNN_SC_Compress_Edge,
+    'VoxelRCNN_Merged': VoxelRCNN_Merged,
     'CenterPoint': CenterPoint,
     'PillarNet': PillarNet,
     'PVRCNNPlusPlus': PVRCNNPlusPlus,
