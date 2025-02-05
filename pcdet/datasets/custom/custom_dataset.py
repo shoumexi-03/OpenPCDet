@@ -179,10 +179,29 @@ class CustomDataset(DatasetTemplate):
         """
         # get lidar statistics
         if getitem == True:
-            lidar_file = self.root_split_path + '/velodyne/' + ('%s.bin' % idx)
+            lidar_file_1 = self.root_split_path + '/velodyne/-1/' + ('%s.bin' % idx)
+            lidar_file_2 = self.root_split_path + '/velodyne/-2/' + ('%s.bin' % idx)
         else:
-            lidar_file = self.root_split_path / 'velodyne' / ('%s.bin' % idx)
-        return np.fromfile(str(lidar_file), dtype=np.float32).reshape(-1, 4)
+            lidar_file_1 = self.root_split_path / 'velodyne/-1' / ('%s.bin' % idx)
+            lidar_file_2 = self.root_split_path / 'velodyne/-2' / ('%s.bin' % idx)
+
+        points_1 = np.fromfile(str(lidar_file_1), dtype=np.float32).reshape(-1, 4)
+        points_2 = np.fromfile(str(lidar_file_2), dtype=np.float32).reshape(-1, 4)
+
+        transform_matrix = np.array([
+            [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
+            [-6.28552900e-01, -7.75314141e-01,  6.10074928e-02,  7.68650390e+00],
+            [ 5.11275041e-02,  3.71212911e-02,  9.97927931e-01, -6.12326037e-01],
+            [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,  1.00000000e+00]
+        ])
+
+        points_2_features = points_2[:, 3]
+        points_2_hom = np.hstack(points_2[:, :3], np.ones(points_2.shape[0]))
+        points_2_transformed = np.dot(transform_matrix, points_2_hom.T).T[:, :3].astype(np.float32)
+        points_2_transformed = np.hstack(points_2_transformed, points_2_features).astype(np.float32)
+        points = np.vstack([points_1, points_2_transformed])
+
+        return points
 
 
     def set_split(self, split):
@@ -225,22 +244,22 @@ class CustomDataset(DatasetTemplate):
             #gt_boxes = np.array([[17.1300, 10.6600 ,-2.3000,  5.0000,   2.0000,   2.0000,  -2.6200]])
 
             num_obj = gt_boxes.shape[0]
-            print("points0:3 : ",points[:, 0:3])
-            print("points0:3 shape: ",points[:, 0:3].shape)
-            print("torch.from_numpy(points[:, 0:3])",torch.from_numpy(points[:, 0:3]))
-            print("torch.from_numpy(points[:, 0:3]) shape",torch.from_numpy(points[:, 0:3]).shape)
-            print("torch.from_numpy(gt_boxes)",torch.from_numpy(gt_boxes).float())
-            print("torch.from_numpy(gt_boxes) shape",torch.from_numpy(gt_boxes).shape)
+            # print("points0:3 : ",points[:, 0:3])
+            # print("points0:3 shape: ",points[:, 0:3].shape)
+            # print("torch.from_numpy(points[:, 0:3])",torch.from_numpy(points[:, 0:3]))
+            # print("torch.from_numpy(points[:, 0:3]) shape",torch.from_numpy(points[:, 0:3]).shape)
+            # print("torch.from_numpy(gt_boxes)",torch.from_numpy(gt_boxes).float())
+            # print("torch.from_numpy(gt_boxes) shape",torch.from_numpy(gt_boxes).shape)
             point_indices = roiaware_pool3d_utils.points_in_boxes_cpu(
                 torch.from_numpy(points[:, 0:3]), torch.from_numpy(gt_boxes)
             ).numpy()  # (nboxes, npoints)
             if np.any(point_indices != 0):
                 print("There is at least one non-zero value.")
             for i in range(num_obj):
-                print('point_indices : ' , (point_indices[i]))
-                print('point_indices shape: ' , (point_indices[i].shape))
-                print('gt_boxes : ' , (gt_boxes[i]))
-                print('gt_boxes shape: ' , (gt_boxes[i].shape))
+                # print('point_indices : ' , (point_indices[i]))
+                # print('point_indices shape: ' , (point_indices[i].shape))
+                # print('gt_boxes : ' , (gt_boxes[i]))
+                # print('gt_boxes shape: ' , (gt_boxes[i].shape))
                 filename = '%s_%s_%d.bin' % (sample_idx, names[i], i)
                 filepath = database_save_path / filename
                 gt_points = points[point_indices[i] > 0]
@@ -483,7 +502,7 @@ if __name__=='__main__':
         ROOT_DIR = (Path(__file__).resolve().parent / '../../../').resolve()
         create_custom_infos(
             dataset_cfg=dataset_cfg,
-            class_names=['Car', 'Pedestrian', 'Cyclist'],
+            class_names=['Car', 'Pedestrian', 'Truck'],
             # class_names=['Car'],
             data_path=ROOT_DIR / 'data' / 'custom',
             save_path=ROOT_DIR / 'data' / 'custom'

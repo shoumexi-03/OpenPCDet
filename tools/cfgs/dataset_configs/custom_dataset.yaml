@@ -11,7 +11,9 @@ DATA_PATH: '/home/nogu/OpenPCDet/data/custom'
 # south
 # POINT_CLOUD_RANGE: [11, -40, -10, 59, 48, 0]
 
-POINT_CLOUD_RANGE: [36, -204, -2.5, 84, -156, 6.5]
+# POINT_CLOUD_RANGE: [36, -204, -2.5, 84, -156, 6.5]
+
+POINT_CLOUD_RANGE: [-14, -31, -7, 58, 41, 2]
 
 
 # MAP_CLASS_TO_KITTI: {
@@ -32,6 +34,22 @@ POINT_CLOUD_RANGE: [36, -204, -2.5, 84, -156, 6.5]
 #     'BICYCLE': 'Cyclist',
 #     'PEDESTRIAN': 'Pedestrian',
 # }
+MAP_CLASS_TO_KITTI: {
+    "Car": "Car",
+    "LongVehicle": "Car",
+
+    "ScooterRider": "Pedestrian",
+    "Pedestrian": "Pedestrian",
+    "BicycleRider": "Pedestrian",
+    "MotorcyleRider": "Pedestrian",
+    "Scooter": "Pedestrian",
+
+    "TrashCan": "Truck",
+    "Van": "Truck",
+    "Bus": "Truck",
+    "Truck": "Truck",
+    "ConstructionCart": "Truck"
+}
 
 DATA_SPLIT: {
     'train': train,

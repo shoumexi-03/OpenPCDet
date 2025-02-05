@@ -52,7 +52,21 @@ class DemoDataset(DatasetTemplate):
 
     def __getitem__(self, index):
         if self.ext == '.bin':
-            points = np.fromfile(self.sample_file_list[index], dtype=np.float32).reshape(-1, 4)
+            points_1 = np.fromfile(self.sample_file_list[index], dtype=np.float32).reshape(-1, 4)
+            points_2 = np.fromfile(Path(str(self.sample_file_list[index]).replace("-1", "-2")), dtype=np.float32).reshape(-1, 4)
+
+            transform_matrix = np.array([
+                [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
+                [-6.28552900e-01, -7.75314141e-01,  6.10074928e-02,  7.68650390e+00],
+                [ 5.11275041e-02,  3.71212911e-02,  9.97927931e-01, -6.12326037e-01],
+                [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,  1.00000000e+00]
+            ])
+
+            points_2_features = points_2[:, 3]
+            points_2_hom = np.hstack(points_2[:, :3], np.ones(points_2.shape[0]))
+            points_2_transformed = np.dot(transform_matrix, points_2_hom.T).T[:, :3].astype(np.float32)
+            points_2_transformed = np.hstack(points_2_transformed, points_2_features).astype(np.float32)
+            points = np.vstack([points_1, points_2_transformed])
         elif self.ext == '.npy':
             points = np.load(self.sample_file_list[index])
         else:
