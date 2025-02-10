@@ -136,7 +136,7 @@ def main():
             load_data_to_gpu(data_dict)
             pred_dicts, _ = model.forward(data_dict)
 
-            #print("Inf in pred_boxes: ", np.any(np.isinf(pred_dicts[0]['pred_boxes'].cpu().numpy())))
+            print("Inf in pred_boxes: ", np.any(np.isinf(pred_dicts[0]['pred_boxes'].cpu().numpy())))
             #print("Inf in pred_scores: ", np.any(np.isinf(pred_dicts[0]['pred_scores'].cpu().numpy())))
             #print("Inf in pred_labels: ", np.any(np.isinf(pred_dicts[0]['pred_labels'].cpu().numpy())))
 

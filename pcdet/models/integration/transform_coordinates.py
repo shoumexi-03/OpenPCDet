@@ -23,8 +23,14 @@ def transform_coordinates(x_conv_points_2, voxel_size, voxel_scale, point_cloud_
     voxel_scale = np.array(voxel_scale)
     voxel_size = voxel_size * voxel_scale
 
+    # point_cloud_rangeを変換(x,y,z)→(z,y,x)
+    integration_min = np.array(point_cloud_range['integration'][0:3])[2, 1, 0]
+    integration_max = np.array(point_cloud_range['integration'][3:6])[2, 1, 0]
+    points_2_min = np.array(point_cloud_range['points_2'][0:3])[2, 1, 0]
+
     # ステップ 1: グリッド座標を物理座標に変換
-    physical_coords = indices * voxel_size + point_cloud_range['points_2'][0:3] + voxel_size / 2
+    # physical_coords = indices * voxel_size + point_cloud_range['points_2'][0:3] + voxel_size / 2
+    physical_coords = indices * voxel_size + points_2_min + voxel_size / 2
 
     # ステップ 2: 座標系変換を適用
     physical_coords_h = np.hstack([physical_coords, np.ones((physical_coords.shape[0], 1))])  # 同次座標
@@ -34,12 +40,15 @@ def transform_coordinates(x_conv_points_2, voxel_size, voxel_scale, point_cloud_
     # new_spatial_shape = np.ceil((point_cloud_range['integration'][3:6] - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)
     # new_indices = np.floor((new_physical_coords - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)
 
-    grid_size = np.floor((point_cloud_range['integration'][3:6] - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)[[2, 1, 0]]
-    new_indices = np.floor((new_physical_coords - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)[:, [2, 1, 0]]
+    # grid_size = np.floor((point_cloud_range['integration'][3:6] - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)[[2, 1, 0]]
+    grid_size = np.floor((integration_max - integration_min) / voxel_size).astype(int)
+    # new_indices = np.floor((new_physical_coords - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)[:, [2, 1, 0]]
+    new_indices = np.floor((new_physical_coords - integration_min) / voxel_size).astype(int)
     valid_mask = np.ones(indices.shape[0], dtype=bool)
 
     for i in range(indices.shape[1]):
-        c = np.floor((new_physical_coords[:, i] - point_cloud_range['integration'][i]) / voxel_size[i]).astype(int)
+        # c = np.floor((new_physical_coords[:, i] - point_cloud_range['integration'][i]) / voxel_size[i]).astype(int)
+        c = np.floor((new_physical_coords[:, i] - integration_min[i]) / voxel_size[i]).astype(int)
         valid_mask &= (c >= 0) & (c < grid_size[i])
         new_indices[:, i] = c
 
@@ -87,19 +96,28 @@ def adjust_sparse_tensor_range(x_conv_points_1, voxel_size, voxel_scale, point_c
     voxel_scale = np.array(voxel_scale)
     voxel_size = voxel_size * voxel_scale
 
+    # point_cloud_rangeを変換(x,y,z)→(z,y,x)
+    integration_min = np.array(point_cloud_range['integration'][0:3])[2, 1, 0]
+    integration_max = np.array(point_cloud_range['integration'][3:6])[2, 1, 0]
+    points_1_min = np.array(point_cloud_range['points_1'][0:3])[2, 1, 0]
+
     # 元の物理座標を計算
-    physical_coords = indices * voxel_size + point_cloud_range['points_1'][0:3] + voxel_size / 2
+    # physical_coords = indices * voxel_size + point_cloud_range['points_1'][0:3] + voxel_size / 2
+    physical_coords = indices * voxel_size + points_1_min + voxel_size / 2
 
     # 新しい範囲に基づくインデックスを計算
     # new_spatial_shape = np.ceil((point_cloud_range['integration'][3:6] - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)
     # new_indices = np.floor((physical_coords - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)
 
-    grid_size = np.floor((point_cloud_range['integration'][3:6] - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)[[2, 1, 0]]
-    new_indices = np.floor((physical_coords - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)[:, [2, 1, 0]]
+    # grid_size = np.floor((point_cloud_range['integration'][3:6] - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)[[2, 1, 0]]
+    grid_size = np.floor((integration_max - integration_min) / voxel_size).astype(int)
+    # new_indices = np.floor((physical_coords - point_cloud_range['integration'][0:3]) / voxel_size).astype(int)[:, [2, 1, 0]]
+    new_indices = np.floor((physical_coords - integration_min) / voxel_size).astype(int)
     valid_mask = np.ones(indices.shape[0], dtype=bool)
 
     for i in range(indices.shape[1]):
-        c = np.floor((physical_coords[:, i] - point_cloud_range['integration'][i]) / voxel_size[i]).astype(int)
+        # c = np.floor((physical_coords[:, i] - point_cloud_range['integration'][i]) / voxel_size[i]).astype(int)
+        c = np.floor((physical_coords[:, i] - integration_min[i]) / voxel_size[i]).astype(int)
         valid_mask &= (c >= 0) & (c < grid_size[i])
         new_indices[:, i] = c
 
