@@ -119,7 +119,8 @@ def main():
         port = 50000
         while True:
             try:
-                server_socket.bind(("localhost", port))
+                # server_socket.bind(("localhost", port))
+                server_socket.bind(("0.0.0.0", port))
                 break
             except OSError:
                 port += 1
@@ -146,6 +147,9 @@ def main():
             start_notify = client_socket.recv(1)
             if start_notify == b"S":
                 server_start_time = time.perf_counter()
+            else:
+                print("not start")
+            print("server_start")
 
             #pred_dicts, _, data_size = model.forward(client_socket)
             # pred_dicts, _ = model.forward(client_socket)
@@ -161,6 +165,7 @@ def main():
 
             # エッジに処理が終了したことを通知
             client_socket.send(b"E")
+            print("server end")
 
             start_deserialize_time, end_deserialize_time= server_time_list
 

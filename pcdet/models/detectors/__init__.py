@@ -21,8 +21,8 @@ from .voxel_rcnn_server import VoxelRCNN_SERVER
 from .voxel_rcnn_quant import VoxelRCNN_QUANT
 from .voxel_rcnn_sc import VoxelRCNN_SC_Edge
 from .voxel_rcnn_sc import VoxelRCNN_SC_Server
-from .voxel_rcnn_VFE import VoxelRCNN_VFE_EDGE
-from .voxel_rcnn_VFE import VoxelRCNN_VFE_SERVER
+# from .voxel_rcnn_VFE import VoxelRCNN_VFE_EDGE
+# from .voxel_rcnn_VFE import VoxelRCNN_VFE_SERVER
 from .voxel_rcnn_sc_compress import VoxelRCNN_SC_Compress_Server
 from .voxel_rcnn_sc_compress import VoxelRCNN_SC_Compress_Edge
 
@@ -41,8 +41,8 @@ __all__ = {
     'VoxelRCNN_QUANT': VoxelRCNN_QUANT,
     'VoxelRCNN_SC_Edge': VoxelRCNN_SC_Edge,
     'VoxelRCNN_SC_Server': VoxelRCNN_SC_Server,
-    'VoxelRCNN_VFE_Edge': VoxelRCNN_VFE_EDGE,
-    'VoxelRCNN_VFE_Server': VoxelRCNN_VFE_SERVER,
+    # 'VoxelRCNN_VFE_Edge': VoxelRCNN_VFE_EDGE,
+    # 'VoxelRCNN_VFE_Server': VoxelRCNN_VFE_SERVER,
     'VoxelRCNN_SC_Compress_Server': VoxelRCNN_SC_Compress_Server,
     'VoxelRCNN_SC_Compress_Edge': VoxelRCNN_SC_Compress_Edge,
     'CenterPoint': CenterPoint,

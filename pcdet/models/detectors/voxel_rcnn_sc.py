@@ -26,7 +26,8 @@ elements = {
     "conv3" : ["x_conv2", "x_conv3", "batch_size"],
     "conv4" : ["x_conv2", "x_conv3", "x_conv4", "batch_size"]
 }
-chunk_size = 1024 * 1024
+# chunk_size = 1024 * 1024
+chunk_size = 1024 * 64
 
 class VoxelRCNN_SC_Edge(Detector3DTemplate):
     def __init__(self, model_cfg, num_class, dataset):
@@ -140,6 +141,7 @@ class VoxelRCNN_SC_Server(Detector3DTemplate):
 
         # receive_end_time = time.time() # 受信終了時刻(エッジの時刻と合わせるためtime.time()を使用)
         start_deserialize_time = time.perf_counter() # デシリアライズ開始時刻
+        print("deserialize start")
 
         received_data = received_data.replace(b"END_OF_DATA", b"")
 
@@ -153,6 +155,7 @@ class VoxelRCNN_SC_Server(Detector3DTemplate):
         batch_dict = pickle.loads(received_data)
 
         end_deserialize_time = time.perf_counter() # デシリアライズ終了時刻
+        print("deserialize end")
 
         for cur_module in self.module_list:
             batch_dict = cur_module(batch_dict)
