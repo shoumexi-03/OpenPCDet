@@ -16,6 +16,7 @@ class AnchorGenerator(object):
 
     def generate_anchors(self, grid_sizes):
         assert len(grid_sizes) == self.num_of_anchor_sets
+        # print(f'grid_sizes: {grid_sizes}')
         all_anchors = []
         num_anchors_per_location = []
         for grid_size, anchor_size, anchor_rotation, anchor_height, align_center in zip(
@@ -57,6 +58,7 @@ class AnchorGenerator(object):
             #anchors = anchors.view(-1, anchors.shape[-1])
             anchors[..., 2] += anchors[..., 5] / 2  # shift to box centers
             all_anchors.append(anchors)
+        # print(f'anhor shape: {len(all_anchors)}, {all_anchors[0].shape}')
         return all_anchors, num_anchors_per_location
 
 

@@ -19,14 +19,14 @@ def transform_coordinates(x_conv_points_2, voxel_size, voxel_scale, point_cloud_
     features = x_conv_points_2.features  # 元の特徴量
 
     # ボクセルスケールを適用
-    voxel_size = np.array(voxel_size)
-    voxel_scale = np.array(voxel_scale)
+    voxel_size = np.array(voxel_size)[[2, 1, 0]]
+    voxel_scale = np.array(voxel_scale)[[2, 1, 0]]
     voxel_size = voxel_size * voxel_scale
 
     # point_cloud_rangeを変換(x,y,z)→(z,y,x)
-    integration_min = np.array(point_cloud_range['integration'][0:3])[2, 1, 0]
-    integration_max = np.array(point_cloud_range['integration'][3:6])[2, 1, 0]
-    points_2_min = np.array(point_cloud_range['points_2'][0:3])[2, 1, 0]
+    integration_min = np.array(point_cloud_range['integration'][0:3])[[2, 1, 0]]
+    integration_max = np.array(point_cloud_range['integration'][3:6])[[2, 1, 0]]
+    points_2_min = np.array(point_cloud_range['points_2'][0:3])[[2, 1, 0]]
 
     # ステップ 1: グリッド座標を物理座標に変換
     # physical_coords = indices * voxel_size + point_cloud_range['points_2'][0:3] + voxel_size / 2
@@ -92,14 +92,14 @@ def adjust_sparse_tensor_range(x_conv_points_1, voxel_size, voxel_scale, point_c
     features = x_conv_points_1.features  # 特徴量
 
     # ボクセルスケールを適用
-    voxel_size = np.array(voxel_size)
-    voxel_scale = np.array(voxel_scale)
+    voxel_size = np.array(voxel_size)[[2, 1, 0]]
+    voxel_scale = np.array(voxel_scale)[[2, 1, 0]]
     voxel_size = voxel_size * voxel_scale
 
     # point_cloud_rangeを変換(x,y,z)→(z,y,x)
-    integration_min = np.array(point_cloud_range['integration'][0:3])[2, 1, 0]
-    integration_max = np.array(point_cloud_range['integration'][3:6])[2, 1, 0]
-    points_1_min = np.array(point_cloud_range['points_1'][0:3])[2, 1, 0]
+    integration_min = np.array(point_cloud_range['integration'][0:3])[[2, 1, 0]]
+    integration_max = np.array(point_cloud_range['integration'][3:6])[[2, 1, 0]]
+    points_1_min = np.array(point_cloud_range['points_1'][0:3])[[2, 1, 0]]
 
     # 元の物理座標を計算
     # physical_coords = indices * voxel_size + point_cloud_range['points_1'][0:3] + voxel_size / 2

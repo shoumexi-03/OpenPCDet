@@ -40,8 +40,11 @@ class AnchorHeadTemplate(nn.Module):
             anchor_range=point_cloud_range,
             anchor_generator_config=anchor_generator_cfg
         )
+        # print(f'grid_size: {grid_size}')
         feature_map_size = [grid_size[:2] // config['feature_map_stride'] for config in anchor_generator_cfg]
+        # print(f'feature_map_size: {feature_map_size}')
         anchors_list, num_anchors_per_location_list = anchor_generator.generate_anchors(feature_map_size)
+        # print(f'anchors_list shape: {len(anchors_list)}, {anchors_list[0].shape}')
 
         if anchor_ndim != 7:
             for idx, anchors in enumerate(anchors_list):
@@ -243,10 +246,13 @@ class AnchorHeadTemplate(nn.Module):
                 anchors = torch.cat(self.anchors, dim=-3)
         else:
             anchors = self.anchors
+        # print(f'anchors.shape: {anchors.shape}')
         num_anchors = anchors.view(-1, anchors.shape[-1]).shape[0]
+        # print(f'num_anchors: {num_anchors}')
         batch_anchors = anchors.view(1, -1, anchors.shape[-1]).repeat(batch_size, 1, 1)
         batch_cls_preds = cls_preds.view(batch_size, num_anchors, -1).float() \
             if not isinstance(cls_preds, list) else cls_preds
+        # print(f'box_preds.shape: {box_preds.shape}')
         batch_box_preds = box_preds.view(batch_size, num_anchors, -1) if not isinstance(box_preds, list) \
             else torch.cat(box_preds, dim=1).view(batch_size, num_anchors, -1)
         batch_box_preds = self.box_coder.decode_torch(batch_box_preds, batch_anchors)

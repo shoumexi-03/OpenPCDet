@@ -151,8 +151,10 @@ class DataProcessor(object):
             # self.grid_size = np.round(grid_size).astype(np.int64)
             grid_size_dict = {}
             for key, value in self.point_cloud_range.items():
+                # print(f"key: {key}, value: {value}")
                 grid_size = (value[3:6] - value[0:3]) / np.array(config.VOXEL_SIZE)
                 grid_size_dict[key] = np.round(grid_size).astype(np.int64)
+                # print(f"grid_size: {grid_size_dict[key]}")
             self.grid_size = grid_size_dict
             self.voxel_size = config.VOXEL_SIZE
             # just bind the config, we will create the VoxelGeneratorWrapper later,
