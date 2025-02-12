@@ -1,5 +1,6 @@
 import torch
 import torch.nn as nn
+import torch_scatter
 
 from ...utils.spconv_utils import replace_feature, spconv
 
@@ -31,6 +32,23 @@ class Integration_Max(nn.Module):
         # print(f'x_conv_points_1.spatial_shape: {x_conv_points_1.spatial_shape}')
         # print(f'x_conv_points_2.spatial_shape: {x_conv_points_2.spatial_shape}')
 
+        # print(f'x_conv_points_1.features.shape: {x_conv_points_1.features.shape}')
+        # print(f'x_conv_points_2.features.shape: {x_conv_points_2.features.shape}')
+
+        # print(f'x_conv_points_1.indices.shape: {x_conv_points_1.indices.shape}')
+        # print(f'x_conv_points_2.indices.shape: {x_conv_points_2.indices.shape}')
+
+        # # csvファイルに保存
+        # import csv
+        # file_path_features = '../../tmp/20250212/x_conv_points_1_features.csv'
+        # file_path_indices = '../../tmp/20250212/x_conv_points_1_indices.csv'
+        # with open(file_path_features, 'w') as f:
+        #     writer = csv.writer(f)
+        #     writer.writerows(x_conv_points_1.features.cpu().numpy())
+        # with open(file_path_indices, 'w') as f:
+        #     writer = csv.writer(f)
+        #     writer.writerows(x_conv_points_1.indices.cpu().numpy())
+
         # points_1の範囲を調整
         x_conv_points_1_adjusted = adjust_sparse_tensor_range(x_conv_points_1, self.voxel_size, self.model_cfg.VOXEL_SCALE, self.point_cloud_range)
 
@@ -43,12 +61,28 @@ class Integration_Max(nn.Module):
         # print(f'x_conv_points_2_adjusted.spatial_shape: {x_conv_points_2_adjusted.spatial_shape}')
         assert x_conv_points_1_adjusted.spatial_shape == x_conv_points_2_adjusted.spatial_shape
 
+        # print(f'x_conv_points_1_adjusted.features.shape: {x_conv_points_1_adjusted.features.shape}')
+        # print(f'x_conv_points_2_adjusted.features.shape: {x_conv_points_2_adjusted.features.shape}')
+
+        # print(f'x_conv_points_1_adjusted.indices.shape: {x_conv_points_1_adjusted.indices.shape}')
+        # print(f'x_conv_points_2_adjusted.indices.shape: {x_conv_points_2_adjusted.indices.shape}')
+
         # indicesとfeaturesを結合
-        all_indices = torch.cat([x_conv_points_1_adjusted.indices, x_conv_points_2_adjusted.indices], dim=0)
-        all_features = torch.cat([x_conv_points_1_adjusted.features, x_conv_points_2_adjusted.features], dim=0)
+        # all_indices = torch.cat([x_conv_points_1_adjusted.indices, x_conv_points_2_adjusted.indices], dim=0)
+        all_indices = torch.vstack([x_conv_points_1_adjusted.indices, x_conv_points_2_adjusted.indices])
+        # all_features = torch.cat([x_conv_points_1_adjusted.features, x_conv_points_2_adjusted.features], dim=0)
+        all_features = torch.vstack([x_conv_points_1_adjusted.features, x_conv_points_2_adjusted.features])
+
+        # # all_featuresの最大最小値を確認
+        # print(f'all_features.min(): {all_features.min()}')
+        # print(f'all_features.max(): {all_features.max()}')
 
         # 一意なindicesを取得し、各indicesの位置を逆参照
         unique_indices, inverse_indices = torch.unique(all_indices, return_inverse=True, dim=0)
+
+        # print(f'all_features shape: {all_features.shape}')
+        # print(f'inverse_indices shape: {inverse_indices.shape}')
+        # print(f'inverse_indices unique values: {torch.unique(inverse_indices)}')
 
         # 一意なindicesの数とfeatureの次元数を取得
         num_unique = unique_indices.size(0) # 一意なindicesの数
@@ -58,12 +92,31 @@ class Integration_Max(nn.Module):
         merged_features = torch.zeros((num_unique, feature_dim), dtype=all_features.dtype, device=all_features.device)
 
         # torch.scatter_reduce で最大値を取得
-        merged_features.scatter_reduce(dim=0, index=inverse_indices.unsqueeze(-1).expand(-1, feature_dim), src=all_features, reduce='amax')
+        # merged_features.scatter_reduce(dim=0, index=inverse_indices.unsqueeze(-1).expand(-1, feature_dim), src=all_features, reduce='amax')
+        merged_features, _ = torch_scatter.scatter_max(all_features, inverse_indices, dim=0)
+
+        # # merged_featuresの最大最小値を確認
+        # print(f'merged_features.min(): {merged_features.min()}')
+        # print(f'merged_features.max(): {merged_features.max()}')
 
         # 統合した SparseConvTensor を作成
         x_conv_points = spconv.SparseConvTensor(merged_features, unique_indices, x_conv_points_1_adjusted.spatial_shape, x_conv_points_1_adjusted.batch_size)
 
         # print(f'Type of x_conv_points: {type(x_conv_points)}')
+
+        # print(f'x_conv_points.features.shape: {x_conv_points.features.shape}')
+        # print(f'x_conv_points.indices.shape: {x_conv_points.indices.shape}')
+
+        # # csvファイルに保存
+        # import csv
+        # file_path_features = '../../tmp/20250212/x_conv_points_features.csv'
+        # file_path_indices = '../../tmp/20250212/x_conv_points_indices.csv'
+        # with open(file_path_features, 'w') as f:
+        #     writer = csv.writer(f)
+        #     writer.writerows(x_conv_points.features.cpu().numpy())
+        # with open(file_path_indices, 'w') as f:
+        #     writer = csv.writer(f)
+        #     writer.writerows(x_conv_points.indices.cpu().numpy())
 
         # batch_dictに追加
         batch_dict['x_conv1'] = x_conv_points

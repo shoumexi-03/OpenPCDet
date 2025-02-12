@@ -104,6 +104,8 @@ class VoxelBackBone8x_Upto1_Multi(nn.Module):
 
         batch_size = batch_dict['batch_size']
 
+        # print(f'sparse_shape: {self.sparse_shape}')
+
         input_sp_tensor = spconv.SparseConvTensor(
             features=voxel_features,
             indices=voxel_coords.int(),

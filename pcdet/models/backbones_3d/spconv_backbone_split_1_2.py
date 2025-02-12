@@ -264,7 +264,7 @@ class VoxelBackBone8x_From2(nn.Module):
         # [200, 176, 5] -> [200, 176, 2]
         out = self.conv_out(x_conv4)
 
-        # # shape
+        # shape
         # print(f'x_conv1.shape: {x_conv1.spatial_shape}')
         # print(f'x_conv2.shape: {x_conv2.spatial_shape}')
         # print(f'x_conv3.shape: {x_conv3.spatial_shape}')

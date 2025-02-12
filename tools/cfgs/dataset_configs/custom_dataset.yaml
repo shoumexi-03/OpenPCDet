@@ -16,6 +16,11 @@ POINT_CLOUD_RANGE: {
     'points_2': [-30, -28, -5, 34, 28, 4],
     'integration': [-14, -31, -7, 58, 41, 2],
 }
+# POINT_CLOUD_RANGE: {
+#     'points_1': [6, 1, -7, 14, 9, 2],
+#     'points_2': [-10, -8, -5, 14, 8, 4],
+#     'integration': [6, 1, -7, 38, 9, 2],
+# }
 
 # POINT_CLOUD_RANGE: [36, -204, -2.5, 84, -156, 6.5]
 
