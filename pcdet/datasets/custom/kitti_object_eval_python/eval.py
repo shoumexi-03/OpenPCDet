@@ -53,6 +53,9 @@ def clean_data(gt_anno, dt_anno, current_class, difficulty):
     num_valid_gt = 0
     for i in range(num_gt):
         bbox = gt_anno["bbox"][i]
+        print(f'bbox shape: {bbox.shape}')
+        bbox = bbox.squeeze()
+        print(f'bbox shape: {bbox.shape}')
         gt_name = gt_anno["name"][i].lower()
         height = bbox[3] - bbox[1]
         valid_class = -1
@@ -66,11 +69,11 @@ def clean_data(gt_anno, dt_anno, current_class, difficulty):
         else:
             valid_class = -1
         ignore = False
-        if ((gt_anno["occluded"][i] > MAX_OCCLUSION[difficulty])
-                or (gt_anno["truncated"][i] > MAX_TRUNCATION[difficulty])
-                or (height <= MIN_HEIGHT[difficulty])):
-            # if gt_anno["difficulty"][i] > difficulty or gt_anno["difficulty"][i] == -1:
-            ignore = True
+        # if ((gt_anno["occluded"][i] > MAX_OCCLUSION[difficulty])
+        #         or (gt_anno["truncated"][i] > MAX_TRUNCATION[difficulty])
+        #         or (height <= MIN_HEIGHT[difficulty])):
+        #     # if gt_anno["difficulty"][i] > difficulty or gt_anno["difficulty"][i] == -1:
+        #     ignore = True
         if valid_class == 1 and not ignore:
             ignored_gt.append(0)
             num_valid_gt += 1
@@ -104,6 +107,10 @@ def image_box_overlap(boxes, query_boxes, criterion=-1):
     N = boxes.shape[0]
     K = query_boxes.shape[0]
     overlaps = np.zeros((N, K), dtype=boxes.dtype)
+    print(f'query_boxes shape: {query_boxes.shape}')
+    print("query_boxes[:5]:", query_boxes[:5])
+    query_boxes = query_boxes.squeeze(1)
+    print(f'query_boxes shape: {query_boxes.shape}')
     for k in range(K):
         qbox_area = ((query_boxes[k, 2] - query_boxes[k, 0]) *
                      (query_boxes[k, 3] - query_boxes[k, 1]))
@@ -388,7 +395,7 @@ def calculate_iou_partly(gt_annos, dt_annos, metric, num_parts=50):
         num_parts: int. a parameter for fast calculate algorithm
     """
     assert len(gt_annos) == len(dt_annos)
-    print(gt_annos[0])
+    print(f'dt_annos[0] shape: {dt_annos[0]["bbox"].shape}')
     total_dt_num = np.stack([len(a["name"]) for a in dt_annos], 0)
     total_gt_num = np.stack([len(a["name"]) for a in gt_annos], 0)
     num_examples = len(gt_annos)
@@ -399,9 +406,11 @@ def calculate_iou_partly(gt_annos, dt_annos, metric, num_parts=50):
     for num_part in split_parts:
         gt_annos_part = gt_annos[example_idx:example_idx + num_part]
         dt_annos_part = dt_annos[example_idx:example_idx + num_part]
+        print(f'dt_annos_part[0] shape: {dt_annos_part[0]["bbox"].shape}')
         if metric == 0:
             gt_boxes = np.concatenate([a["bbox"] for a in gt_annos_part], 0)
             dt_boxes = np.concatenate([a["bbox"] for a in dt_annos_part], 0)
+            print(f'dt_boxes shape: {dt_boxes.shape}')
             overlap_part = image_box_overlap(gt_boxes, dt_boxes)
         elif metric == 1:
             loc = np.concatenate(
@@ -474,6 +483,7 @@ def _prepare_data(gt_annos, dt_annos, current_class, difficulty):
         total_dc_num.append(dc_bboxes.shape[0])
         dontcares.append(dc_bboxes)
         total_num_valid_gt += num_valid_gt
+        print(f'gt_annos[i]: {gt_annos[i]}')
         gt_datas = np.concatenate(
             [gt_annos[i]["bbox"], gt_annos[i]["alpha"][..., np.newaxis]], 1)
         dt_datas = np.concatenate([
