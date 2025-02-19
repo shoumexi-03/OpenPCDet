@@ -7,7 +7,7 @@ import msgpack
 import torch
 import pandas as pd
 
-from ..model_utils import VFE_pb2
+# from ..model_utils import VFE_pb2
 
 
 elements = ["voxel_features", "voxel_coords", "batch_size"]

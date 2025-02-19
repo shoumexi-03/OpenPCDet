@@ -87,9 +87,43 @@ def create_lineset_from_obb(box, color=(1, 0, 0)):
 
     return line_set
 
+def create_box_lines(center, extent, yaw, color, linewidth=10):
+    """OrientedBoundingBox を LineSet に変換し、線を太くする"""
+    obb = o3d.geometry.OrientedBoundingBox(center, o3d.geometry.get_rotation_matrix_from_xyz((0, 0, yaw)), extent)
+    obb.color = color
+
+    # ボックスの頂点を取得
+    vertices = np.asarray(obb.get_box_points())
+
+    # ボックスの辺を定義 (各辺の接続関係)
+    edges = [
+        [0, 1], [1, 2], [2, 3], [3, 0],  # 下部の四角形
+        [4, 5], [5, 6], [6, 7], [7, 4],  # 上部の四角形
+        [0, 4], [1, 5], [2, 6], [3, 7]   # 上下を繋ぐ辺
+    ]
+
+    # エッジを作成
+    lines = np.array(edges)
+
+    # エッジの太さを擬似的に変更するために、複製する
+    vertices_thick = np.vstack([vertices] * linewidth)
+    lines_thick = np.vstack([lines + i * len(vertices) for i in range(linewidth)])
+
+    # `LineSet` を作成
+    line_set = o3d.geometry.LineSet()
+    line_set.points = o3d.utility.Vector3dVector(vertices_thick)
+    line_set.lines = o3d.utility.Vector2iVector(lines_thick)
+    line_set.colors = o3d.utility.Vector3dVector([color] * len(lines_thick))
+
+    return line_set
+
 def visualize_boxes_open3d(pred_boxes, gt_boxes, points_1=None, points_2=None):
     vis = o3d.visualization.Visualizer()
     vis.create_window()
+
+    render_option = vis.get_render_option()
+    render_option.point_size = 3.0  # ここで点のサイズを変更
+    # render_option.line_width = 10.0  # ここで線の太さを変更
 
     # 予測ボックス (赤)
     for box in pred_boxes:
@@ -100,6 +134,8 @@ def visualize_boxes_open3d(pred_boxes, gt_boxes, points_1=None, points_2=None):
         obb = o3d.geometry.OrientedBoundingBox(center, o3d.geometry.get_rotation_matrix_from_xyz((0, 0, yaw)), extent)
         obb.color = (1, 0, 0)  # 赤色
         vis.add_geometry(obb)
+        # line_set = create_box_lines(center, extent, yaw, (1, 0, 0))
+        # vis.add_geometry(line_set)
 
     # グラウンドトゥルースボックス (緑)
     for box in gt_boxes:
@@ -109,17 +145,9 @@ def visualize_boxes_open3d(pred_boxes, gt_boxes, points_1=None, points_2=None):
 
         obb = o3d.geometry.OrientedBoundingBox(center, o3d.geometry.get_rotation_matrix_from_xyz((0, 0, yaw)), extent)
         obb.color = (0, 1, 0)  # 緑色
-        # vis.add_geometry(obb)
-
-    # # 予測ボックス (赤)
-    # for box in pred_boxes:
-    #     line_set = create_lineset_from_obb(box, color=(1, 0, 0))  # 赤色
-    #     vis.add_geometry(line_set)
-
-    # # グラウンドトゥルースボックス (緑)
-    # for box in gt_boxes:
-    #     line_set = create_lineset_from_obb(box, color=(0, 1, 0))  # 緑色
-    #     vis.add_geometry(line_set)
+        vis.add_geometry(obb)
+        # line_set = create_box_lines(center, extent, yaw, (0, 1, 0))
+        # vis.add_geometry(line_set)
 
     # 点群 (青)
     # if points is not None:
