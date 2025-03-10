@@ -20,6 +20,7 @@ OPEN3D_FLAG = True
 
 import numpy as np
 import torch
+import os
 
 from pcdet.config import cfg, cfg_from_yaml_file
 from pcdet.datasets import DatasetTemplate
@@ -177,11 +178,11 @@ def main():
             total_false_negatives += false_negatives
 
 
-            for i in range(len(selected_boxes)):
-                print(f"Box {i+1}: {selected_boxes[i]}")
-                print(f"Score: {selected_scores[i]}")
-                print(f"Label: {selected_labels[i]}")
-                print("---------------")
+            # for i in range(len(selected_boxes)):
+            #     print(f"Box {i+1}: {selected_boxes[i]}")
+            #     print(f"Score: {selected_scores[i]}")
+            #     print(f"Label: {selected_labels[i]}")
+            #     print("---------------")
 
             transform_matrix = np.array([
                 [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
@@ -216,10 +217,11 @@ def main():
             #     points=points[:, 1:], ref_boxes=selected_boxes,
             #     ref_scores=selected_scores, ref_labels=selected_labels
             #     )
-            V.draw_scenes(
-                points_1=data_dict['points_1'][:, 1:], points_2=points_2_transformed[:, 1:], ref_boxes=selected_boxes,
-                ref_scores=selected_scores, ref_labels=selected_labels
-                )
+
+            # V.draw_scenes(
+            #     points_1=data_dict['points_1'][:, 1:], points_2=points_2_transformed[:, 1:], ref_boxes=selected_boxes,
+            #     ref_scores=selected_scores, ref_labels=selected_labels
+            #     )
 
             # V.draw_scenes(
             #     points=data_dict['points_1'][:, 1:], ref_boxes=selected_boxes,
@@ -228,6 +230,8 @@ def main():
 
             # if not OPEN3D_FLAG:
             #     mlab.show(stop=True)
+
+            # os.sync()
 
     # Calculate metrics
     # accuracy = (total_true_positives + total_true_negatives) / (total_true_positives + total_false_positives + total_false_negatives + total_true_negatives)

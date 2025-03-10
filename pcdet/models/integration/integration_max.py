@@ -15,6 +15,7 @@ class Integration_Max(nn.Module):
         self.num_point_features = num_point_features
 
     def forward(self, batch_dict, **kwargs):
+        # print('Integration_Max forward')
         # num_points_featuresが一致しているか確認
         assert self.num_point_features['points_1'] == self.num_point_features['points_2']
         # num_points_features['integration']に設定
@@ -79,6 +80,10 @@ class Integration_Max(nn.Module):
 
         # 一意なindicesを取得し、各indicesの位置を逆参照
         unique_indices, inverse_indices = torch.unique(all_indices, return_inverse=True, dim=0)
+
+        # deviceを取得
+        # print(f'all_features.device: {all_features.device}')
+        # print(f'unique_indices.device: {unique_indices.device}')
 
         # print(f'all_features shape: {all_features.shape}')
         # print(f'inverse_indices shape: {inverse_indices.shape}')

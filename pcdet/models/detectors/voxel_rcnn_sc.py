@@ -134,14 +134,12 @@ class VoxelRCNN_SC_Server(Detector3DTemplate):
 
         while True:
             data_chunk = client_socket.recv(chunk_size)
-            received_data += data_chunk
-            if b"END_OF_DATA" in data_chunk:
+            if data_chunk == b"END_OF_DATA":
                 break
+            received_data += data_chunk
 
         # receive_end_time = time.time() # 受信終了時刻(エッジの時刻と合わせるためtime.time()を使用)
         start_deserialize_time = time.perf_counter() # デシリアライズ開始時刻
-
-        received_data = received_data.replace(b"END_OF_DATA", b"")
 
         # # エッジに送信時間を送信(送信時間計測用)
         # client_socket.send(str(send_elapsed_time).encode())

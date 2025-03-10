@@ -58,6 +58,34 @@ KITTI_CLASS_IDS = {"Car": 0, "Pedestrian": 1, "Truck": 2}
 
 range_limits = [-14, -31, -7, 58, 41, 2]
 
+def create_lineset_from_obb(box, color=(1, 0, 0)):
+    """
+    (x, y, z, l, w, h, yaw) のフォーマットのボックス情報から LineSet を作成
+    """
+    center = np.array(box[:3])  # (x, y, z)
+    extent = np.array([box[3], box[4], box[5]])  # (l, w, h)
+    yaw = box[6]  # 回転角度
+
+    # OrientedBoundingBox の作成
+    obb = o3d.geometry.OrientedBoundingBox(center, o3d.geometry.get_rotation_matrix_from_xyz((0, 0, yaw)), extent)
+    
+    # ボックスの頂点座標を取得
+    vertices = np.asarray(obb.get_box_points())
+
+    # ボックスのエッジを定義（8つの頂点を結ぶ線）
+    lines = [
+        [0, 1], [1, 6], [6, 3], [3, 0],  # 底面
+        [2, 7], [7, 4], [4, 5], [5, 2],  # 上面
+        [0, 2], [1, 7], [6, 4], [3, 5]   # 側面
+    ]
+
+    # LineSet の作成
+    line_set = o3d.geometry.LineSet()
+    line_set.points = o3d.utility.Vector3dVector(vertices)  # 頂点
+    line_set.lines = o3d.utility.Vector2iVector(lines)  # エッジ
+    line_set.colors = o3d.utility.Vector3dVector([color] * len(lines))  # 色を設定
+
+    return line_set
 
 def visualize_boxes_open3d(pred_boxes, gt_boxes, points_1=None, points_2=None):
     vis = o3d.visualization.Visualizer()
@@ -81,7 +109,17 @@ def visualize_boxes_open3d(pred_boxes, gt_boxes, points_1=None, points_2=None):
 
         obb = o3d.geometry.OrientedBoundingBox(center, o3d.geometry.get_rotation_matrix_from_xyz((0, 0, yaw)), extent)
         obb.color = (0, 1, 0)  # 緑色
-        vis.add_geometry(obb)
+        # vis.add_geometry(obb)
+
+    # # 予測ボックス (赤)
+    # for box in pred_boxes:
+    #     line_set = create_lineset_from_obb(box, color=(1, 0, 0))  # 赤色
+    #     vis.add_geometry(line_set)
+
+    # # グラウンドトゥルースボックス (緑)
+    # for box in gt_boxes:
+    #     line_set = create_lineset_from_obb(box, color=(0, 1, 0))  # 緑色
+    #     vis.add_geometry(line_set)
 
     # 点群 (青)
     # if points is not None:
@@ -654,6 +692,10 @@ def main():
             load_data_to_gpu(data_dict)
             pred_dicts, recall_dicts = model.forward(data_dict)
 
+            # # pred_dictsを出力
+            # print("pred_dicts")
+            # print(pred_dicts)
+
             # print(f"Predictions for sample {idx + 1}: {pred_dicts}")
             # print(f"GTs for sample {idx + 1}: {recall_dicts}")
 
@@ -681,13 +723,13 @@ def main():
             recall_dict = {'gt_boxes': gt_boxes, 'gt_classes': gt_classes, 'gt': len(gt_boxes)}
             all_recall_dicts.append(recall_dict)
 
-            # # Open3D で可視化
-            # visualize_boxes_open3d(
-            #     pred_dicts[0]['pred_boxes'].cpu().numpy(),
-            #     gt_boxes.cpu().numpy(),
-            #     data_dict['points_1'].cpu().numpy(),
-            #     data_dict['points_2'].cpu().numpy()
-            # )
+            # Open3D で可視化
+            visualize_boxes_open3d(
+                pred_dicts[0]['pred_boxes'].cpu().numpy(),
+                gt_boxes.cpu().numpy(),
+                data_dict['points_1'].cpu().numpy(),
+                data_dict['points_2'].cpu().numpy()
+            )
 
             # V.draw_scenes(
             #     points=data_dict['points'][:, 1:], ref_boxes=pred_dicts[0]['pred_boxes'],

@@ -1,0 +1,8 @@
+syntax = "proto3";
+
+message SparseConvTensorProto {
+  bytes features = 1;
+  bytes indices = 2;
+  repeated int32 shape = 3;
+  int32 batch_size = 4;
+}
