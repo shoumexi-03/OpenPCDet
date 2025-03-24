@@ -253,8 +253,8 @@ def main():
 
             # データをデシリアライズ
             tensor_proto = SparseConvTensorProto()
-            # tensor_proto.ParseFromString(received_data_bytes) # zlib圧縮でない場合
-            tensor_proto.ParseFromString(zlib.decompress(received_data_bytes)) # zlib圧縮の場合
+            tensor_proto.ParseFromString(received_data_bytes) # zlib圧縮でない場合
+            # tensor_proto.ParseFromString(zlib.decompress(received_data_bytes)) # zlib圧縮の場合
 
             features = torch.tensor(np.frombuffer(tensor_proto.features, dtype=np.float32).reshape(-1, 16), device='cuda')
             indices = torch.tensor(np.frombuffer(tensor_proto.indices, dtype=np.int32).reshape(-1, 4), device='cuda')
@@ -302,10 +302,11 @@ def main():
         #server_socket.bind(("0.0.0.0", 50000))
         # server_socket.bind(("localhost", 50000))
         #すでに利用されているポート番号を指定した場合、50001, 50002...と順にポート番号を利用する
-        port = 50000
+        port = 55000
         while True:
             try:
-                server_socket.bind(("localhost", port))
+                # server_socket.bind(("localhost", port))
+                server_socket.bind(("0.0.0.0", port))
                 print(f"サーバーのポート番号：{port}")
                 break
             except OSError:

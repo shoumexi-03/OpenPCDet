@@ -16,8 +16,10 @@ class Integration_Conv(nn.Module):
         print(f'num_point_features: {num_point_features}')
 
         self.merge_conv = spconv.SubMConv3d(
-            in_channels=2 * num_point_features['points_1'],  # 2倍に増えた特徴次元
-            out_channels=num_point_features['points_1'],     # 元の特徴次元に戻す
+            # in_channels=2 * num_point_features['points_1'],  # 2倍に増えた特徴次元
+            in_channels=32,
+            # out_channels=num_point_features['points_1'],     # 元の特徴次元に戻す
+            out_channels=16,
             kernel_size=model_cfg.KERNEL_SIZE,   # カーネルサイズ
             padding=model_cfg.PADDING,           # パディング
             bias=False,
@@ -115,6 +117,8 @@ class Integration_Conv(nn.Module):
             spatial_shape=x_conv_points_1_adjusted.spatial_shape,
             batch_size=max(x_conv_points_1_adjusted.batch_size, x_conv_points_2_adjusted.batch_size)
         )
+
+        # print(f"feature channel:{merged_tensor.features.shape}")
 
         # 特徴を統合
         x_conv_points = self.merge_conv(merged_tensor) # 2C -> C
