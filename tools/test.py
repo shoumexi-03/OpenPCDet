@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from tensorboardX import SummaryWriter
+import csv
 
 from eval_utils import eval_utils
 from pcdet.config import cfg, cfg_from_list, cfg_from_yaml_file, log_config_to_file
@@ -106,8 +107,7 @@ def repeat_eval_ckpt(model, test_loader, args, eval_output_dir, logger, ckpt_dir
             # wait_second = 30
             wait_second = 1
             if cfg.LOCAL_RANK == 0:
-                print('Wait %s seconds for next check (progress: %.1f / %d minutes): %s \r'
-                      % (wait_second, total_time * 1.0 / 60, args.max_waiting_mins, ckpt_dir), end='', flush=True)
+                logger.info(f'Wait {wait_second} seconds for next check (progress: {total_time * 1.0 / 60:.1f} / {args.max_waiting_mins} minutes): {ckpt_dir}')
             time.sleep(wait_second)
             total_time += 30
             # if total_time > args.max_waiting_mins * 60 and (first_eval is False):
@@ -122,7 +122,8 @@ def repeat_eval_ckpt(model, test_loader, args, eval_output_dir, logger, ckpt_dir
         model.cuda()
 
         # start evaluation
-        cur_result_dir = eval_output_dir / ('epoch_%s' % cur_epoch_id) / cfg.DATA_CONFIG.DATA_SPLIT['test']
+        # Use the same timestamped eval_output_dir for all epoch evaluations (do not create per-epoch subdirs)
+        cur_result_dir = eval_output_dir
         tb_dict = eval_utils.eval_one_epoch(
             cfg, args, model, test_loader, cur_epoch_id, logger, dist_test=dist_test,
             result_dir=cur_result_dir
@@ -135,7 +136,7 @@ def repeat_eval_ckpt(model, test_loader, args, eval_output_dir, logger, ckpt_dir
         # record this epoch which has been evaluated
         with open(ckpt_record_file, 'a') as f:
             print('%s' % cur_epoch_id, file=f)
-        logger.info('Epoch %s has been evaluated' % cur_epoch_id)
+        logger.info('Epoch %s has been evaluated')
 
 
 def main():
@@ -162,19 +163,30 @@ def main():
     output_dir = cfg.ROOT_DIR / 'output' / cfg.EXP_GROUP_PATH / cfg.TAG / args.extra_tag
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    eval_output_dir = output_dir / 'eval'
+    # Create a timestamped eval directory and use it as the base for all evaluation outputs (including logs).
+    timestamp = datetime.datetime.now().strftime('%Y%m%d%H%M')
+    final_output_dir = output_dir / 'eval' / timestamp
+    final_output_dir.mkdir(parents=True, exist_ok=True)
+    # Use the timestamped directory as the evaluation output base
+    eval_output_dir = final_output_dir
 
+    # Create a single metrics CSV at the timestamp directory root with naming "[yamlname]_[timestamp].csv"
+    metrics_file = final_output_dir / f"{cfg.TAG}_{timestamp}.csv"
+    if not metrics_file.exists():
+        try:
+            with open(metrics_file, 'w', newline='') as f:
+                writer = csv.DictWriter(f, fieldnames=['epoch', 'split'])
+                writer.writeheader()
+        except Exception:
+            pass
+
+    # Determine epoch_id when running single-checkpoint evaluation (used later by eval_single_ckpt).
     if not args.eval_all:
         num_list = re.findall(r'\d+', args.ckpt) if args.ckpt is not None else []
         epoch_id = num_list[-1] if num_list.__len__() > 0 else 'no_number'
-        eval_output_dir = eval_output_dir / ('epoch_%s' % epoch_id) / cfg.DATA_CONFIG.DATA_SPLIT['test']
     else:
-        eval_output_dir = eval_output_dir / 'eval_all_default'
+        epoch_id = 'no_number'
 
-    if args.eval_tag is not None:
-        eval_output_dir = eval_output_dir / args.eval_tag
-
-    eval_output_dir.mkdir(parents=True, exist_ok=True)
     log_file = eval_output_dir / ('log_eval_%s.txt' % datetime.datetime.now().strftime('%Y%m%d-%H%M%S'))
     logger = common_utils.create_logger(log_file, rank=cfg.LOCAL_RANK)
 

@@ -5,7 +5,7 @@ import torch.nn as nn
 import numpy as np
 from ...ops.iou3d_nms import iou3d_nms_utils
 from ...utils.spconv_utils import find_all_spconv_keys
-from .. import backbones_2d, backbones_3d, dense_heads, roi_heads, integration
+from .. import backbones_2d, backbones_3d, dense_heads, roi_heads, integration, compression
 from ..backbones_2d import map_to_bev
 from ..backbones_3d import pfe, vfe
 from ..model_utils import model_nms_utils
@@ -22,7 +22,7 @@ class Detector3DTemplate(nn.Module):
 
         self.module_topology = [
             'vfe', 'vfe_1', 'vfe_2', 'backbone_3d', 'backbone_3d_first_1', 'backbone_3d_first_2', 
-            'integration', 'backbone_3d_second', 
+            'integration', 'compression', 'decompression', 'backbone_3d_second', 
             'map_to_bev_module', 'pfe', 'backbone_2d', 'dense_head',  'point_head', 'roi_head',
         ]
 
@@ -188,6 +188,28 @@ class Detector3DTemplate(nn.Module):
         model_info_dict['module_list'].append(integration_module)
         model_info_dict['num_point_features']['integration'] = integration_module.num_point_features['integration']
         return integration_module, model_info_dict
+    
+    # 圧縮モジュールの追加
+    def build_compression(self, model_info_dict):
+        if self.model_cfg.get('COMPRESSION', None) is None:
+            return None, model_info_dict
+
+        compression_module = compression.__all__[self.model_cfg.COMPRESSION.NAME](
+            model_cfg=self.model_cfg.COMPRESSION,
+        )
+        model_info_dict['module_list'].append(compression_module)
+        return compression_module, model_info_dict
+    
+    # 復元モジュールの追加
+    def build_decompression(self, model_info_dict):
+        if self.model_cfg.get('DECOMPRESSION', None) is None:
+            return None, model_info_dict
+
+        decompression_module = compression.__all__[self.model_cfg.DECOMPRESSION.NAME](
+            model_cfg=self.model_cfg.DECOMPRESSION,
+        )
+        model_info_dict['module_list'].append(decompression_module)
+        return decompression_module, model_info_dict
 
     def build_map_to_bev_module(self, model_info_dict):
         if self.model_cfg.get('MAP_TO_BEV', None) is None:
@@ -374,7 +396,30 @@ class Detector3DTemplate(nn.Module):
                 final_scores = selected_scores
                 final_labels = label_preds[selected]
                 final_boxes = box_preds[selected]
-                    
+                
+            # Debug: NMS/閾値後の最終ボックス数とスコア統計を出力
+            try:
+                num_final = 0
+                if isinstance(final_boxes, torch.Tensor):
+                    num_final = final_boxes.shape[0]
+                elif hasattr(final_boxes, '__len__'):
+                    num_final = len(final_boxes)
+                if num_final == 0:
+                    # print(f"[PostProcessing] batch {index}: final_boxes empty after NMS/threshold")
+                    pass
+                else:
+                    if isinstance(final_scores, torch.Tensor) and final_scores.numel() > 0:
+                        s_min = float(final_scores.min())
+                        s_max = float(final_scores.max())
+                        s_mean = float(final_scores.mean())
+                        # print(f"[PostProcessing] batch {index}: final_boxes {num_final}, scores min/max/mean: {s_min:.6f}/{s_max:.6f}/{s_mean:.6f}")
+                    else:
+                        # print(f"[PostProcessing] batch {index}: final_boxes {num_final}, (no score tensor available)")
+                        pass
+            except Exception as _e:
+                # print(f"[PostProcessing] debug failed: {_e}")
+                pass
+
             recall_dict = self.generate_recall_record(
                 box_preds=final_boxes if 'rois' not in batch_dict else src_box_preds,
                 recall_dict=recall_dict, batch_index=index, data_dict=batch_dict,

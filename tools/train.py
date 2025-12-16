@@ -34,7 +34,7 @@ def parse_config():
     parser.add_argument('--fix_random_seed', action='store_true', default=False, help='')
     parser.add_argument('--ckpt_save_interval', type=int, default=1, help='number of training epochs')
     parser.add_argument('--local_rank', type=int, default=0, help='local rank for distributed training')
-    parser.add_argument('--max_ckpt_save_num', type=int, default=30, help='max number of saved checkpoint')
+    parser.add_argument('--max_ckpt_save_num', type=int, default=100, help='max number of saved checkpoint')
     parser.add_argument('--merge_all_iters_to_one_epoch', action='store_true', default=False, help='')
     parser.add_argument('--set', dest='set_cfgs', default=None, nargs=argparse.REMAINDER,
                         help='set extra config keys if needed')
@@ -88,11 +88,18 @@ def main():
         common_utils.set_random_seed(666 + cfg.LOCAL_RANK)
 
     output_dir = cfg.ROOT_DIR / 'output' / cfg.EXP_GROUP_PATH / cfg.TAG / args.extra_tag
-    ckpt_dir = output_dir / 'ckpt'
+    # 既存の "extra_tag" 下に学習用のタイムスタンプ付きディレクトリを作成する
+    # 例: output/<EXP_GROUP_PATH>/<TAG>/<extra_tag>/train/<YYYYmmdd-HHMMSS>/
+    timestamp = datetime.datetime.now().strftime('%Y%m%d%H%M%S')
+    train_root = output_dir / 'train' / timestamp
+    ckpt_dir = train_root / 'ckpt'
+    # output_dir（extra_tag ディレクトリ）は残すが、実際の学習出力は train_root に保存する
     output_dir.mkdir(parents=True, exist_ok=True)
+    train_root.mkdir(parents=True, exist_ok=True)
     ckpt_dir.mkdir(parents=True, exist_ok=True)
 
-    log_file = output_dir / ('train_%s.log' % datetime.datetime.now().strftime('%Y%m%d-%H%M%S'))
+    # ログファイルはタイムスタンプ付きの train_root 下に置く
+    log_file = train_root / ('train_%s.log' % timestamp)
     logger = common_utils.create_logger(log_file, rank=cfg.LOCAL_RANK)
 
     # log to file
@@ -109,9 +116,10 @@ def main():
         logger.info('{:16} {}'.format(key, val))
     log_config_to_file(cfg, logger=logger)
     if cfg.LOCAL_RANK == 0:
-        os.system('cp %s %s' % (args.cfg_file, output_dir))
+        # 設定ファイルのコピーも train_root に保存する
+        os.system('cp %s %s' % (args.cfg_file, train_root))
 
-    tb_log = SummaryWriter(log_dir=str(output_dir / 'tensorboard')) if cfg.LOCAL_RANK == 0 else None
+    tb_log = SummaryWriter(log_dir=str(train_root / 'tensorboard')) if cfg.LOCAL_RANK == 0 else None
 
     logger.info("----------- Create dataloader & network & optimizer -----------")
     train_set, train_loader, train_sampler = build_dataloader(
@@ -125,6 +133,71 @@ def main():
         total_epochs=args.epochs,
         seed=666 if args.fix_random_seed else None
     )
+
+    # === ラベルファイル形式チェック ===
+    def _is_numeric(s):
+        try:
+            float(s)
+            return True
+        except Exception:
+            return False
+
+    def _is_valid_label_line(tokens):
+        # KITTI 形式: 先頭がクラス名（非数値）で、少なくとも 15 トークンを期待
+        if len(tokens) >= 15 and not _is_numeric(tokens[0]):
+            return True
+        # 簡易形式: 先頭が数値で、少なくとも 7 トークン (x,y,z,dx,dy,dz,heading)
+        if len(tokens) >= 7 and all(_is_numeric(t) for t in tokens[:7]):
+            return True
+        return False
+
+    def validate_label_files(dataset, max_checks=20):
+        # dataset に root_split_path または root_path がある想定
+        try:
+            root = getattr(dataset, 'root_split_path', None) or getattr(dataset, 'root_path', None)
+            if root is None:
+                logger.warning('Dataset has no root path; skipping label format check')
+                return True
+            label_dir = Path(root) / 'label'
+            if not label_dir.exists():
+                logger.warning(f'Label directory not found: {label_dir}; skipping label format check')
+                return True
+
+            # sample ids
+            sample_ids = getattr(dataset, 'sample_id_list', None)
+            if sample_ids is None:
+                # fallback: list files in label_dir
+                sample_ids = [p.stem for p in label_dir.glob('*.txt')]
+
+            checked = 0
+            for sid in sample_ids:
+                if checked >= max_checks:
+                    break
+                label_file = label_dir / (str(sid) + '.txt')
+                if not label_file.exists():
+                    logger.warning(f'Label file missing: {label_file} (skipping)')
+                    checked += 1
+                    continue
+                with open(label_file, 'r') as f:
+                    for ln_idx, line in enumerate(f):
+                        toks = line.strip().split()
+                        if len(toks) == 0:
+                            continue
+                        if not _is_valid_label_line(toks):
+                            logger.error(f'Invalid label format in {label_file} line {ln_idx+1}: {line.strip()}')
+                            return False
+                checked += 1
+            logger.info('Label format check passed for %d files' % checked)
+            return True
+        except Exception as e:
+            logger.exception(f'Failed to validate label files: {e}')
+            return False
+
+    if cfg.LOCAL_RANK == 0:
+        ok = validate_label_files(train_set, max_checks=50)
+        if not ok:
+            raise RuntimeError('Label format validation failed. See logs for details')
+    # === ラベルファイル形式チェック 終了 ===
 
     model = build_network(model_cfg=cfg.MODEL, num_class=len(cfg.CLASS_NAMES), dataset=train_set)
     if args.sync_bn:
@@ -172,6 +245,20 @@ def main():
     logger.info('**********************Start training %s/%s(%s)**********************'
                 % (cfg.EXP_GROUP_PATH, cfg.TAG, args.extra_tag))
 
+    # --- ここから追加 ---
+    # 学習中の各エポック終了直後に逐次評価を行うため、学習開始前に評価用の DataLoader と評価出力先を準備します。
+    # （train_model 内でエポックごとにチェックポイント保存直後に eval を呼び出す実装に合わせた準備です）
+    test_set, test_loader, test_sampler = build_dataloader(
+        dataset_cfg=cfg.DATA_CONFIG,
+        class_names=cfg.CLASS_NAMES,
+        batch_size=args.batch_size,
+        dist=dist_train, workers=args.workers, logger=logger, training=False
+    )
+    # 学習中の評価出力も train_root の下に格納する
+    eval_output_dir = train_root / 'eval' / 'eval_during_train'
+    eval_output_dir.mkdir(parents=True, exist_ok=True)
+    # --- ここまで追加 ---
+
     train_model(
         model,
         optimizer,
@@ -196,7 +283,12 @@ def main():
         use_logger_to_record=not args.use_tqdm_to_record, 
         show_gpu_stat=not args.wo_gpu_stat,
         use_amp=args.use_amp,
-        cfg=cfg
+        cfg=cfg,
+        # 以下は in-training evaluation 用追加引数
+        test_loader=test_loader,
+        test_args=args,
+        eval_output_dir=eval_output_dir,
+        eval_during_train=True
     )
 
     if hasattr(train_set, 'use_shared_memory') and train_set.use_shared_memory:
@@ -205,25 +297,25 @@ def main():
     logger.info('**********************End training %s/%s(%s)**********************\n\n\n'
                 % (cfg.EXP_GROUP_PATH, cfg.TAG, args.extra_tag))
 
-    logger.info('**********************Start evaluation %s/%s(%s)**********************' %
-                (cfg.EXP_GROUP_PATH, cfg.TAG, args.extra_tag))
-    test_set, test_loader, sampler = build_dataloader(
-        dataset_cfg=cfg.DATA_CONFIG,
-        class_names=cfg.CLASS_NAMES,
-        batch_size=args.batch_size,
-        dist=dist_train, workers=args.workers, logger=logger, training=False
-    )
-    eval_output_dir = output_dir / 'eval' / 'eval_with_train'
-    eval_output_dir.mkdir(parents=True, exist_ok=True)
-    args.start_epoch = max(args.epochs - args.num_epochs_to_eval, 0)  # Only evaluate the last args.num_epochs_to_eval epochs
+    # logger.info('**********************Start evaluation %s/%s(%s)**********************' %
+    #             (cfg.EXP_GROUP_PATH, cfg.TAG, args.extra_tag))
+    # test_set, test_loader, sampler = build_dataloader(
+    #     dataset_cfg=cfg.DATA_CONFIG,
+    #     class_names=cfg.CLASS_NAMES,
+    #     batch_size=args.batch_size,
+    #     dist=dist_train, workers=args.workers, logger=logger, training=False
+    # )
+    # eval_output_dir = output_dir / 'eval' / 'eval_with_train'
+    # eval_output_dir.mkdir(parents=True, exist_ok=True)
+    # args.start_epoch = max(args.epochs - args.num_epochs_to_eval, 0)  # Only evaluate the last args.num_epochs_to_eval epochs
 
-    repeat_eval_ckpt(
-        model.module if dist_train else model,
-        test_loader, args, eval_output_dir, logger, ckpt_dir,
-        dist_test=dist_train
-    )
-    logger.info('**********************End evaluation %s/%s(%s)**********************' %
-                (cfg.EXP_GROUP_PATH, cfg.TAG, args.extra_tag))
+    # repeat_eval_ckpt(
+    #     model.module if dist_train else model,
+    #     test_loader, args, eval_output_dir, logger, ckpt_dir,
+    #     dist_test=dist_train
+    # )
+    # logger.info('**********************End evaluation %s/%s(%s)**********************' %
+    #             (cfg.EXP_GROUP_PATH, cfg.TAG, args.extra_tag))
 
 
 if __name__ == '__main__':

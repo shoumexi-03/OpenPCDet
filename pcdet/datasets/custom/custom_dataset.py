@@ -360,6 +360,133 @@ class CustomDataset(DatasetTemplate):
             output_path:
         Returns:
         """
+        # --- 追加: 実行時診断用デバッグ出力 ---
+        try:
+            print(f"[DEBUG] generate_prediction_dicts: class_names (len={len(class_names)}): {class_names}")
+        except Exception:
+            pass
+
+        # Try to read possible CLASS_NAMES saved in config to detect training/inference mismatch
+        try:
+            from pcdet.config import cfg as _cfg
+            cfg_class_names = getattr(_cfg, 'CLASS_NAMES', None)
+            if cfg_class_names is None:
+                model_cfg = getattr(_cfg, 'MODEL', None)
+                if isinstance(model_cfg, dict):
+                    cfg_class_names = model_cfg.get('CLASS_NAMES', None)
+            if cfg_class_names is not None:
+                try:
+                    print(f"[DEBUG] Found cfg.CLASS_NAMES (len={len(cfg_class_names)}): {cfg_class_names}")
+                except Exception:
+                    pass
+            else:
+                cfg_class_names = None
+        except Exception:
+            cfg_class_names = None
+        # --- 診断出力ここまで ---
+
+        # Cache for trained checkpoint class names and remap table
+        _trained_class_names_cache = None
+        _train_to_eval_idx_cache = None
+
+        def _load_trained_class_names_from_cfg():
+            """Try to find a checkpoint path in the global cfg and load CLASS_NAMES from it.
+            Returns a list of class names or None.
+            """
+            nonlocal _trained_class_names_cache
+            if _trained_class_names_cache is not None:
+                return _trained_class_names_cache
+            try:
+                import torch
+                from pcdet.config import cfg as _cfg
+
+                # try common keys first
+                candidate = None
+                for key in ('WEIGHTS', 'CHECKPOINT_FILE', 'CKPT', 'MODEL_FILE', 'PRETRAINED', 'MODEL_PATH', 'MODEL_WEIGHTS'):
+                    v = getattr(_cfg, key, None)
+                    if isinstance(v, str) and (v.endswith('.pth') or v.endswith('.pt') or '.pth' in v or '.pt' in v):
+                        candidate = v
+                        break
+
+                # scan nested dicts (MODEL/TEST/TRAIN)
+                if candidate is None:
+                    for attr in ('MODEL', 'TEST', 'TRAIN'):
+                        sub = getattr(_cfg, attr, None)
+                        if isinstance(sub, dict):
+                            for kk, vv in sub.items():
+                                if isinstance(vv, str) and ('.pth' in vv or '.pt' in vv):
+                                    candidate = vv
+                                    break
+                        elif hasattr(sub, '__dict__'):
+                            for kk in dir(sub):
+                                if kk.startswith('_'):
+                                    continue
+                                try:
+                                    vv = getattr(sub, kk)
+                                except Exception:
+                                    continue
+                                if isinstance(vv, str) and ('.pth' in vv or '.pt' in vv):
+                                    candidate = vv
+                                    break
+                        if candidate is not None:
+                            break
+
+                if candidate is None:
+                    _trained_class_names_cache = None
+                    return None
+
+                ckpt = torch.load(candidate, map_location='cpu')
+                # search for class names in common keys
+                possible = None
+                if isinstance(ckpt, dict):
+                    for k in ('CLASS_NAMES', 'class_names', 'model_class_names'):
+                        if k in ckpt and isinstance(ckpt[k], (list, tuple)):
+                            possible = list(ckpt[k])
+                            break
+                    if possible is None and 'meta' in ckpt and isinstance(ckpt['meta'], dict):
+                        m = ckpt['meta']
+                        if 'CLASS_NAMES' in m and isinstance(m['CLASS_NAMES'], (list, tuple)):
+                            possible = list(m['CLASS_NAMES'])
+                    if possible is None and 'cfg' in ckpt and isinstance(ckpt['cfg'], dict):
+                        cfg_from_ckpt = ckpt['cfg']
+                        if 'CLASS_NAMES' in cfg_from_ckpt and isinstance(cfg_from_ckpt['CLASS_NAMES'], (list, tuple)):
+                            possible = list(cfg_from_ckpt['CLASS_NAMES'])
+
+                _trained_class_names_cache = possible
+                return _trained_class_names_cache
+            except Exception:
+                _trained_class_names_cache = None
+                return None
+
+        def _get_train_to_eval_index_mapping():
+            """Create a mapping from training class indices to evaluation class indices based on CLASS_NAMES.
+            Returns a list of indices or None.
+            """
+            nonlocal _train_to_eval_idx_cache
+            if _train_to_eval_idx_cache is not None:
+                return _train_to_eval_idx_cache
+            try:
+                train_class_names = _load_trained_class_names_from_cfg()
+                if train_class_names is None:
+                    return None
+
+                # Create a mapping from class name to index for the trained model
+                name_to_train_idx = {name: idx for idx, name in enumerate(train_class_names)}
+
+                # Create the mapping from training index to evaluation index
+                mapping = []
+                for name in class_names:
+                    if name in name_to_train_idx:
+                        mapping.append(name_to_train_idx[name])
+                    else:
+                        mapping.append(-1)  # Unknown class
+
+                _train_to_eval_idx_cache = mapping
+                return _train_to_eval_idx_cache
+            except Exception:
+                _train_to_eval_idx_cache = None
+                return None
+
         def get_template_prediction(num_smaples):
             ret_dict = {
                 'name': np.zeros(num_smaples), 'alpha' : np.zeros(num_smaples),
@@ -375,28 +502,107 @@ class CustomDataset(DatasetTemplate):
             pred_boxes = box_dict['pred_boxes'].cpu().numpy()
             pred_labels = box_dict['pred_labels'].cpu().numpy()
 
-            # Define an empty template dict to store the prediction information, 'pred_scores.shape[0]' means 'num_samples'
+            # allow access to outer caches
+            nonlocal _trained_class_names_cache, _train_to_eval_idx_cache
+
+            # Debug: show raw pred_labels distribution and index->name mapping for first few samples
+            try:
+                if batch_index < 5:
+                    import numpy as _np
+                    unique_vals, counts = _np.unique(pred_labels.astype(int), return_counts=True)
+                    print(f"[DEBUG] sample {batch_index} raw pred_labels unique: {dict(zip(unique_vals.tolist(), counts.tolist()))}")
+                    # show mapping from index -> class name (before MAP_CLASS_TO_KITTI)
+                    cls_arr_dbg = np.array(class_names)
+                    mapping_preview = {int(v): cls_arr_dbg[int(v)] if 0 <= int(v) < len(cls_arr_dbg) else 'IDX_OOB' for v in unique_vals}
+                    print(f"[DEBUG] sample {batch_index} index->class mapping (pre-MAP): {mapping_preview}")
+            except Exception:
+                pass
+
+            # --- 追加: pred_labels の範囲チェックと警告 ---
+            try:
+                if pred_labels.size > 0:
+                    max_label = int(pred_labels.max())
+                    min_label = int(pred_labels.min())
+                    if max_label >= len(class_names) or min_label < 0:
+                        print(f"[WARNING] sample {batch_index} pred_labels range [{min_label},{max_label}] outside class_names len {len(class_names)} -> possible class-index mismatch (different ordering, 1-based vs 0-based, or trained with a different class list).")
+            except Exception:
+                pass
+            # --- 範囲チェックここまで ---
+
+            # Robust mapping of numeric labels to class names:
+            # pred_labels may be 0-based or 1-based. Try to normalize 1-based -> 0-based when appropriate.
+            if pred_labels.size > 0:
+                try:
+                    pmin = int(pred_labels.min())
+                    pmax = int(pred_labels.max())
+                    if pmin >= 1 and pmax <= len(class_names):
+                        # Most likely 1-based labels produced by model; convert to 0-based
+                        try:
+                            print(f"[DEBUG] Converting pred_labels from 1-based to 0-based for sample {batch_index}")
+                        except Exception:
+                            pass
+                        pred_labels = (pred_labels.astype(int) - 1).astype(pred_labels.dtype)
+                except Exception:
+                    pass
+
+            # If checkpoint stores CLASS_NAMES different from current class_names, remap indices
+            try:
+                trained_names = _load_trained_class_names_from_cfg()
+                if trained_names is not None and len(trained_names) > 0:
+                    # build or reuse remap table from trained-index -> eval-index
+                    if _train_to_eval_idx_cache is None or _trained_class_names_cache != trained_names:
+                        try:
+                            train_list = list(trained_names)
+                            eval_list = list(class_names)
+                            remap_arr = -1 * np.ones(len(train_list), dtype=np.int32)
+                            for ti, tn in enumerate(train_list):
+                                if tn in eval_list:
+                                    remap_arr[ti] = int(eval_list.index(tn))
+                            _train_to_eval_idx_cache = remap_arr
+                            _trained_class_names_cache = list(train_list)
+                        except Exception:
+                            _train_to_eval_idx_cache = None
+                    # apply remap
+                    if _train_to_eval_idx_cache is not None and pred_labels.size > 0:
+                        pl = pred_labels.astype(int)
+                        mapped = -1 * np.ones_like(pl)
+                        mask = (pl >= 0) & (pl < _train_to_eval_idx_cache.shape[0])
+                        if mask.any():
+                            mapped[mask] = _train_to_eval_idx_cache[pl[mask]]
+                        pred_labels = mapped
+                        try:
+                            print(f"[DEBUG] Remapped pred_labels using checkpoint CLASS_NAMES -> eval CLASS_NAMES")
+                        except Exception:
+                            pass
+            except Exception:
+                pass
+
+            cls_arr = np.array(class_names)
+            names = []
+            for l in pred_labels.astype(int):
+                name = 'UNK'
+                if 0 <= l < len(cls_arr):
+                    name = cls_arr[l]
+                elif 1 <= l <= len(cls_arr):
+                    name = cls_arr[l - 1]
+                names.append(name)
+
+            # Apply MAP_CLASS_TO_KITTI if available in cfg.DATA_CONFIG
+            try:
+                from pcdet.config import cfg as _cfg
+                map_name_to_kitti = getattr(_cfg.DATA_CONFIG, 'MAP_CLASS_TO_KITTI', None)
+            except Exception:
+                map_name_to_kitti = None
+
+            if map_name_to_kitti is not None:
+                mapped_names = [map_name_to_kitti.get(n, n) for n in names]
+            else:
+                mapped_names = names
+
+            # Initialize pred_dict template with correct number of entries
             pred_dict = get_template_prediction(pred_scores.shape[0])
-            # If num_samples equals zero then return the empty dict
-            if pred_scores.shape[0] == 0:
-                return pred_dict
-
-            # No calibration files
-            # calib = batch_dict['calib'][batch_index]
-            # pred_boxes_camera = box_utils.boxes3d_lidar_to_kitti_camera[pred_boxes]
-            # pred_boxes_img = box_utils.boxes3d_kitti_camera_to_imageboxes(pred_boxes_camera, calib)
-
-            # pred_dict['name'] = np.array(class_names)[pred_labels - 1]
-            # pred_dict['alpha'] = -np.arctan2(-pred_boxes[:, 1], pred_boxes[:, 0]) + pred_boxes_camera[:, 6]
-            # pred_dict['bbox'] = pred_boxes_img
-            # pred_dict['dimensions'] = pred_boxes_camera[:, 3:6]
-            # pred_dict['location'] = pred_boxes_camera[:, 0:3]
-            # pred_dict['rotation_y'] = pred_boxes_camera[:, 6]
-            # pred_dict['score'] = pred_scores
-            # pred_dict['boxes_lidar'] = pred_boxes
-
-            # calib関連コードを削除
-            pred_dict['name'] = np.array(class_names)[pred_labels - 1]
+            
+            pred_dict['name'] = np.array(mapped_names)
             pred_dict['alpha'] = -np.arctan2(-pred_boxes[:, 1], pred_boxes[:, 0])
             pred_dict['bbox'] = np.zeros((pred_scores.shape[0], 4))  # 空の値を設定
             pred_dict['dimensions'] = pred_boxes[:, 3:6]
@@ -430,7 +636,8 @@ class CustomDataset(DatasetTemplate):
                                 dims[idx][1], dims[idx][2], dims[idx][0], loc[idx][0],
                                 loc[idx][1], loc[idx][2], single_pred_dict['rotation_y'][idx],
                                 single_pred_dict['score'][idx]), file=f)
-            return annos
+        # return annos をループ外に移動しました
+        return annos
 
     def evaluation(self, det_annos, class_names, **kwargs):
         if 'annos' not in self.custom_infos[0]:
@@ -443,26 +650,111 @@ class CustomDataset(DatasetTemplate):
         # ap_result_str, ap_dict = kitti_eval.get_official_eval_result(eval_gt_annos, eval_det_annos, class_names)
 
         def kitti_eval(eval_det_annos, eval_gt_annos, map_name_to_kitti):
-            from ..kitti.kitti_object_eval_python import eval as kitti_eval
-            from ..kitti import kitti_utils
+            # Try standard KITTI eval module first; if it doesn't provide the
+            # expected entrypoint, fall back to the custom kitti eval inside
+            # this repository.
+            try:
+                from ..kitti.kitti_object_eval_python import eval as kitti_eval
+                # ensure expected function exists
+                if not hasattr(kitti_eval, 'get_official_eval_result'):
+                    raise AttributeError
+            except Exception:
+                from ..custom.kitti_object_eval_python import eval as kitti_eval
 
-            kitti_utils.transform_annotations_to_kitti_format(eval_det_annos, map_name_to_kitti=map_name_to_kitti)
-            kitti_utils.transform_annotations_to_kitti_format(
+            # Use custom dataset utilities for KITTI-format transformation so mapping behavior is controlled here
+            from . import custom_utils as custom_kitti_utils
+
+            custom_kitti_utils.transform_annotations_to_kitti_format(eval_det_annos, map_name_to_kitti=map_name_to_kitti)
+            custom_kitti_utils.transform_annotations_to_kitti_format(
                 eval_gt_annos, map_name_to_kitti=map_name_to_kitti,
                 info_with_fakelidar=self.dataset_cfg.get('INFO_WITH_FAKELIDAR', False)
             )
             kitti_class_names = [map_name_to_kitti[x] for x in class_names]
             ap_result_str, ap_dict = kitti_eval.get_official_eval_result(
-                gt_annos=eval_gt_annos, dt_annos=eval_det_annos, current_classes=kitti_class_names
+                gt_annos=eval_gt_annos, dt_annos=eval_det_annos, current_classes=kitti_class_names, ignore_difficulty=True
             )
             return ap_result_str, ap_dict
 
         eval_det_annos = copy.deepcopy(det_annos)
         eval_gt_annos = [copy.deepcopy(info['annos']) for info in self.custom_infos]
 
+        # 長さを確認
+        print("eval_det_annos length: ", len(eval_det_annos))
+        print("eval_gt_annos length: ", len(eval_gt_annos))
+
+        # --- デバッグ出力を追加: マッピング前 / マッピング後のクラス名確認 ---
+        try:
+            map_name_to_kitti_dbg = self.map_class_to_kitti
+        except Exception:
+            map_name_to_kitti_dbg = None
+
+        # マッピング前のユニークなクラス名
+        orig_gt_names = set()
+        for a in eval_gt_annos:
+            names = a.get('name', [])
+            orig_gt_names.update([str(n) for n in names])
+        orig_dt_names = set()
+        for a in eval_det_annos:
+            names = a.get('name', [])
+            orig_dt_names.update([str(n) for n in names])
+        print("orig gt unique:", orig_gt_names)
+        print("orig dt unique:", orig_dt_names)
+
+        if map_name_to_kitti_dbg:
+            mapped_gt = [[map_name_to_kitti_dbg.get(n, n) for n in a.get('name', [])] for a in eval_gt_annos]
+            mapped_dt = [[map_name_to_kitti_dbg.get(n, n) for n in a.get('name', [])] for a in eval_det_annos]
+            print("mapped gt unique:", set(sum(mapped_gt, [])))
+            print("mapped dt unique:", set(sum(mapped_dt, [])))
+            for i in range(min(5, len(mapped_gt))):
+                print(f"sample {i} mapped gt:", mapped_gt[i], "dt:", mapped_dt[i])
+
+            # --- 追加: クラスごとの総数を集計して表示 ---
+            from collections import Counter
+            gt_flat = sum(mapped_gt, [])
+            dt_flat = sum(mapped_dt, [])
+            gt_cnt = Counter(gt_flat)
+            dt_cnt = Counter(dt_flat)
+            all_classes = sorted(set(list(gt_cnt.keys()) + list(dt_cnt.keys())))
+            print("\nClass counts summary:")
+            for c in all_classes:
+                print(f"  {c}: GT={gt_cnt.get(c,0)}  DT={dt_cnt.get(c,0)}")
+
+            # Show top classes where DT > GT (possible overprediction)
+            overpred = [(c, dt_cnt.get(c,0)-gt_cnt.get(c,0)) for c in all_classes]
+            overpred = sorted(overpred, key=lambda x: x[1], reverse=True)
+            print("\nTop over-predicted classes (DT-GT):")
+            for c, diff in overpred[:5]:
+                print(f"  {c}: {diff}")
+            # --- 追加ここまで ---
+        else:
+            print("No MAP_CLASS_TO_KITTI defined; skipping mapped-name debug.")
+        # --- デバッグ出力ここまで ---
+
         ap_result_str, ap_dict = kitti_eval(eval_det_annos, eval_gt_annos, self.map_class_to_kitti)
 
-        return ap_result_str, ap_dict
+        # ユーザ要望: 評価は3D IoU のみで取得する
+        # ap_dict の中から '_3d' を含むキーのみ抽出して新しい辞書を作成
+        ap_dict_3d = {k: v for k, v in ap_dict.items() if '_3d' in k}
+
+        # 簡潔な ap_result_str を再構築（クラスごとの easy/moderate/hard の 3D AP を表示）
+        try:
+            class_names_mapped = [self.map_class_to_kitti[x] for x in class_names]
+        except Exception:
+            class_names_mapped = class_names
+
+        lines = []
+        for cname in class_names_mapped:
+            easy_key = f"{cname}_3d/easy_R40"
+            mod_key = f"{cname}_3d/moderate_R40"
+            hard_key = f"{cname}_3d/hard_R40"
+            easy = ap_dict_3d.get(easy_key, 0.0)
+            mod = ap_dict_3d.get(mod_key, 0.0)
+            hard = ap_dict_3d.get(hard_key, 0.0)
+            lines.append(f"{cname} 3D AP_R40 - easy: {easy:.4f}, moderate: {mod:.4f}, hard: {hard:.4f}")
+        ap_result_str_3d = "\n".join(lines)
+
+        # 3D 指標のみ返す
+        return ap_result_str_3d, ap_dict_3d
         
 
     def __len__(self):
@@ -533,6 +825,15 @@ class CustomDataset(DatasetTemplate):
         input_dict['points_1'] = points_1
         input_dict['points_2'] = points_2
 
+        # 各サンプルの処理直前に出力する（DataLoader のワーカー内で出力されます）
+        mode_str = 'TRAINING' if self.training else 'EVAL'
+        try:
+            # print(f"{mode_str}: about to process sample idx={sample_idx}, frame_id={input_dict['frame_id']}")
+            pass
+        except Exception:
+            # print(mode_str + ": about to process sample idx=", sample_idx, "frame_id=", input_dict.get('frame_id'))
+            pass
+
         data_dict = self.prepare_data(data_dict=input_dict)
         return data_dict
 
@@ -565,8 +866,8 @@ def create_custom_infos(dataset_cfg, class_names, data_path, save_path, workers=
     print('Custom info trainval file is saved to %s' % trainval_filename)
 
     dataset.set_split('test')
-    custom_infos_test = dataset.get_infos(num_workers=workers, has_label=False, count_inside_pts=False)
-    # custom_infos_test = dataset.get_infos(num_workers=workers, has_label=True, count_inside_pts=True)
+    custom_infos_test = dataset.get_infos(num_workers=workers, has_label=True, count_inside_pts=True)
+    # custom_infos_test = dataset.get_infos(num_workers=workers, has_label=False, count_inside_pts=False)
     with open(test_filename, 'wb') as f:
         pickle.dump(custom_infos_test, f)
     print('Custom info test file is saved to %s' % test_filename)

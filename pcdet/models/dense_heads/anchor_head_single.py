@@ -1,4 +1,5 @@
 import numpy as np
+import torch
 import torch.nn as nn
 
 from .anchor_head_template import AnchorHeadTemplate
@@ -71,5 +72,18 @@ class AnchorHeadSingle(AnchorHeadTemplate):
             data_dict['batch_cls_preds'] = batch_cls_preds
             data_dict['batch_box_preds'] = batch_box_preds
             data_dict['cls_preds_normalized'] = False
+
+            # デバッグ出力: 先頭バッチの出力形状とスコア分布（軽量）
+            try:
+                # batch_cls_preds は (B, num_boxes) または (N, num_classes)
+                if hasattr(batch_cls_preds, 'shape') and batch_cls_preds.shape[0] >= 1:
+                    if batch_cls_preds.dim() == 3:
+                        sample_scores = torch.sigmoid(batch_cls_preds[0])
+                    else:
+                        sample_scores = torch.sigmoid(batch_cls_preds[0])
+                    # print(f"[AnchorHeadSingle] batch_box_preds shape: {batch_box_preds.shape}, sample_scores min/max: {float(sample_scores.min()):.6f}/{float(sample_scores.max()):.6f}")
+            except Exception as _e:
+                # print(f"[AnchorHeadSingle] debug print failed: {_e}")
+                pass
 
         return data_dict

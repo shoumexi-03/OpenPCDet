@@ -34,7 +34,7 @@ def train_one_epoch(model, optimizer, train_loader, model_func, lr_scheduler, ac
         except StopIteration:
             dataloader_iter = iter(train_loader)
             batch = next(dataloader_iter)
-            print('new iters')
+            # print('new iters')  # デバッグ出力を一時コメントアウト
         
         data_timer = time.time()
         cur_data_time = data_timer - end
@@ -57,7 +57,15 @@ def train_one_epoch(model, optimizer, train_loader, model_func, lr_scheduler, ac
 
         scaler.scale(loss).backward()
         scaler.unscale_(optimizer)
-        clip_grad_norm_(model.parameters(), optim_cfg.GRAD_NORM_CLIP)
+        # クリップと同時にノルムを取得し、必要なら出力（デバッグ用）
+        total_grad_norm = clip_grad_norm_(model.parameters(), optim_cfg.GRAD_NORM_CLIP)
+        # 少量のログのみ出す（rank==0 かつ logger_iter_interval 間隔）
+        try:
+            if rank == 0 and logger_iter_interval is not None and accumulated_iter % logger_iter_interval == 0:
+                # print(f"[Grad] iter {accumulated_iter} grad_norm: {total_grad_norm:.6f} lr: {cur_lr:.6e}")  # 一時コメントアウト
+                pass
+        except Exception:
+            pass
         scaler.step(optimizer)
         scaler.update()
 
@@ -152,7 +160,9 @@ def train_model(model, optimizer, train_loader, model_func, lr_scheduler, optim_
                 start_epoch, total_epochs, start_iter, rank, tb_log, ckpt_save_dir, train_sampler=None,
                 lr_warmup_scheduler=None, ckpt_save_interval=1, max_ckpt_save_num=50,
                 merge_all_iters_to_one_epoch=False, use_amp=False,
-                use_logger_to_record=False, logger=None, logger_iter_interval=None, ckpt_save_time_interval=None, show_gpu_stat=False, cfg=None):
+                use_logger_to_record=False, logger=None, logger_iter_interval=None, ckpt_save_time_interval=None, show_gpu_stat=False, cfg=None,
+                # New optional arguments for in-training evaluation
+                test_loader=None, test_args=None, eval_output_dir=None, eval_during_train=False):
     accumulated_iter = start_iter
 
     # use for disable data augmentation hook
@@ -210,6 +220,40 @@ def train_model(model, optimizer, train_loader, model_func, lr_scheduler, optim_
                 save_checkpoint(
                     checkpoint_state(model, optimizer, trained_epoch, accumulated_iter), filename=ckpt_name,
                 )
+
+                # 学習中に各エポック終了直後に、保存したチェックポイントで逐次評価を実行する場合の処理
+                if eval_during_train and rank == 0 and test_loader is not None and test_args is not None and eval_output_dir is not None:
+                    try:
+                        logger.info(f'エポック{trained_epoch} の学習中評価を開始します')
+                        # DDPでラップされている場合は module を使う
+                        model_to_eval = model.module if isinstance(model, torch.nn.parallel.DistributedDataParallel) else model
+                        ckpt_file = str(ckpt_name) + '.pth'
+                        # load weights (このリポジトリの detector は load_params_from_file を提供している想定)
+                        model_to_eval.load_params_from_file(filename=ckpt_file, logger=logger, to_cpu=False)
+                        model_to_eval.cuda()
+
+                        from eval_utils import eval_utils as eval_utils_mod
+
+                        # エポックごとのサブフォルダは作らず、eval_output_dir の下 (<split>) に書き込む
+                        cur_result_dir = eval_output_dir / cfg.DATA_CONFIG.DATA_SPLIT['test']
+                        cur_result_dir.mkdir(parents=True, exist_ok=True)
+
+                        tb_dict = eval_utils_mod.eval_one_epoch(
+                            cfg, test_args, model_to_eval, test_loader, trained_epoch, logger, dist_test=False,
+                            result_dir=cur_result_dir
+                        )
+
+                        # tensorboard に評価結果を書き出す（可能なら）
+                        if cfg.LOCAL_RANK == 0 and tb_log is not None:
+                            for key, val in tb_dict.items():
+                                try:
+                                    tb_log.add_scalar(key, val, trained_epoch)
+                                except Exception:
+                                    pass
+
+                        logger.info(f'エポック{trained_epoch} の学習中評価が終了しました')
+                    except Exception as e:
+                        logger.exception(f'エポック{trained_epoch} の学習中評価が失敗しました: {e}')
 
 
 def model_state_to_cpu(model_state):

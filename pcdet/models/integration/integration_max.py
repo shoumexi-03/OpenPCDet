@@ -107,21 +107,16 @@ class Integration_Max(nn.Module):
         # 統合した SparseConvTensor を作成
         x_conv_points = spconv.SparseConvTensor(merged_features, unique_indices, x_conv_points_1_adjusted.spatial_shape, x_conv_points_1_adjusted.batch_size)
 
-        # print(f'Type of x_conv_points: {type(x_conv_points)}')
-
-        # print(f'x_conv_points.features.shape: {x_conv_points.features.shape}')
-        # print(f'x_conv_points.indices.shape: {x_conv_points.indices.shape}')
-
-        # # csvファイルに保存
-        # import csv
-        # file_path_features = '../../tmp/20250212/x_conv_points_features.csv'
-        # file_path_indices = '../../tmp/20250212/x_conv_points_indices.csv'
-        # with open(file_path_features, 'w') as f:
-        #     writer = csv.writer(f)
-        #     writer.writerows(x_conv_points.features.cpu().numpy())
-        # with open(file_path_indices, 'w') as f:
-        #     writer = csv.writer(f)
-        #     writer.writerows(x_conv_points.indices.cpu().numpy())
+        # デバッグ出力: 統合後の特徴量の統計を表示
+        try:
+            feat = x_conv_points.features
+            # print(f"[Integration_Max] merged_features shape: {feat.shape}, min: {float(feat.min()):.6f}, max: {float(feat.max()):.6f}, mean: {float(feat.mean()):.6f}, std: {float(feat.std()):.6f}")
+            # print(f"[Integration_Max] indices shape: {x_conv_points.indices.shape}, spatial_shape: {x_conv_points.spatial_shape}, batch_size: {x_conv_points.batch_size}")
+            # if torch.isnan(feat).any():
+            #     print("[Integration_Max] WARNING: NaN values found in merged_features")
+        except Exception as _e:
+            # print(f"[Integration_Max] debug print failed: {_e}")
+            pass
 
         # batch_dictに追加
         batch_dict['x_conv1'] = x_conv_points

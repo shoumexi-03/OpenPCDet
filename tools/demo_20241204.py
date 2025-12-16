@@ -148,30 +148,62 @@ def main():
             pred_scores = pred_dicts[0]['pred_scores'].cpu().numpy()
             pred_labels = pred_dicts[0]['pred_labels'].cpu().numpy()
 
-            selected_boxes = pred_boxes[pred_scores > 0.1]
-            selected_scores = pred_scores[pred_scores > 0.1]
-            selected_labels = pred_labels[pred_scores > 0.1]
+            # 安全処理: NaN/Inf があれば排除してから処理
+            valid_mask = np.isfinite(pred_scores) & np.all(np.isfinite(pred_boxes), axis=1)
+            pred_boxes = pred_boxes[valid_mask]
+            pred_scores = pred_scores[valid_mask]
+            pred_labels = pred_labels[valid_mask]
 
+            # スコア閾値で選択
+            score_thresh = 0.1
+            select_mask = pred_scores > score_thresh
+            selected_boxes = pred_boxes[select_mask]
+            selected_scores = pred_scores[select_mask]
+            selected_labels = pred_labels[select_mask].astype(int)
 
-            # 手动设置每个样本的正确答案
-            gt_labels = np.array([1])  # "Car" 类别标签，假设为 1
+            # クラス名マッピングの確認（0-based / 1-based の両方を表示）
+            cls_names = cfg.CLASS_NAMES
+            unique_raw = np.unique(pred_labels).astype(int) if pred_labels.size > 0 else np.array([], dtype=int)
+            print("DEBUG: unique raw pred_labels:", unique_raw)
+            mapped_0_based = [cls_names[l] if 0 <= l < len(cls_names) else 'UNK' for l in unique_raw]
+            mapped_1_based = [cls_names[l-1] if 1 <= l <= len(cls_names) else 'UNK' for l in unique_raw]
+            print("DEBUG: mapped (0-based):", mapped_0_based)
+            print("DEBUG: mapped (1-based):", mapped_1_based)
 
-            # # 检查预测结果中是否有检测到 "Car"
-            num_cars_detected = np.sum(selected_labels == 1)
+            # 上位いくつかの予測を表示（デバッグ用、表示は控えめ）
+            for i in range(min(5, selected_boxes.shape[0])):
+                print(f"DEBUG pred[{i}] score={selected_scores[i]:.4f} raw_label={selected_labels[i]}",
+                      f"mapped_0={cls_names[selected_labels[i]] if 0 <= selected_labels[i] < len(cls_names) else 'UNK'}",
+                      f"box={selected_boxes[i]}")
 
+            # クラスごとの検出数（デバッグ）
+            from collections import Counter
+            class_counts = Counter(selected_labels.tolist())
+            print("DEBUG selected class counts:", dict(class_counts))
+
+            # 注意: 以下の簡易集計はデバッグ目的です。正確な評価は保存->評価スクリプトで行ってください。
+            # ここでは "Car" を cls_names の中の何番目として扱うかを確認してから集計します。
+            try:
+                # まず "Car" がクラス名リストのどのインデックスかを探索（0-based）
+                if 'Car' in cls_names:
+                    car_idx_0 = cls_names.index('Car')
+                    # モデルの pred_labels が 0-based の場合を想定してチェック
+                    num_cars_detected = int(class_counts.get(car_idx_0, 0))
+                else:
+                    # Car がクラスリストにない場合は 0 とする
+                    num_cars_detected = 0
+            except Exception:
+                num_cars_detected = 0
+
+            # 簡易 TP/FP/FN の算出（1つ以上の Car を検出したら TP=1 とする簡易ロジック）
             if num_cars_detected > 0:
-                # 只计算第一个检测到的 "Car" 为 True Positive
                 true_positives = 1
-                false_positives = num_cars_detected - 1  # 其余的均算作 False Positives
-                false_negatives = 0  # 因为至少检测到了一个车
+                false_positives = max(0, num_cars_detected - 1)
+                false_negatives = 0
             else:
-                # 没有检测到 "Car"
                 true_positives = 0
                 false_positives = 0
-                false_negatives = 1  # 视为漏检
-
-            # 计算多余的误报 (False Positives)
-            false_positives = max(0, np.sum(selected_labels == 1) - 1)  # 多于一个Car则视为误报
+                false_negatives = 1
 
             total_true_positives += true_positives
             total_false_positives += false_positives
@@ -218,10 +250,10 @@ def main():
             #     ref_scores=selected_scores, ref_labels=selected_labels
             #     )
 
-            # V.draw_scenes(
-            #     points_1=data_dict['points_1'][:, 1:], points_2=points_2_transformed[:, 1:], ref_boxes=selected_boxes,
-            #     ref_scores=selected_scores, ref_labels=selected_labels
-            #     )
+            V.draw_scenes(
+                points_1=data_dict['points_1'][:, 1:], points_2=points_2_transformed[:, 1:], ref_boxes=selected_boxes,
+                ref_scores=selected_scores, ref_labels=selected_labels
+                )
 
             # V.draw_scenes(
             #     points=data_dict['points_1'][:, 1:], ref_boxes=selected_boxes,

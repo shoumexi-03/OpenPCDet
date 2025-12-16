@@ -5,6 +5,9 @@ import numpy as np
 
 from .rotate_iou import rotate_iou_gpu_eval
 
+# Add global control to optionally disable difficulty filtering (treat all GTs in range as valid)
+IGNORE_DIFFICULTY = False
+
 
 @numba.jit
 def get_thresholds(scores: np.ndarray, num_gt, num_sample_pts=41):
@@ -48,9 +51,15 @@ def clean_data(gt_anno, dt_anno, current_class, difficulty):
     #     'Pedestrian',
     #     'Truck'
     # ]
-    MIN_HEIGHT = [40, 25, 25]
-    MAX_OCCLUSION = [0, 1, 2]
-    MAX_TRUNCATION = [0.15, 0.3, 0.5]
+    if IGNORE_DIFFICULTY:
+        # When ignoring difficulty, mark almost all GTs as valid by relaxing thresholds
+        MIN_HEIGHT = [0, 0, 0]
+        MAX_OCCLUSION = [100, 100, 100]
+        MAX_TRUNCATION = [1.0, 1.0, 1.0]
+    else:
+        MIN_HEIGHT = [40, 25, 25]
+        MAX_OCCLUSION = [0, 1, 2]
+        MAX_TRUNCATION = [0.15, 0.3, 0.5]
     dc_bboxes, ignored_gt, ignored_dt = [], [], []
     current_cls_name = CLASS_NAMES[current_class].lower()
     num_gt = len(gt_anno["name"])
@@ -102,7 +111,7 @@ def clean_data(gt_anno, dt_anno, current_class, difficulty):
     return num_valid_gt, ignored_gt, ignored_dt, dc_bboxes
 
 
-# @numba.jit(nopython=True)
+@numba.jit(nopython=True)
 def image_box_overlap(boxes, query_boxes, criterion=-1):
     # boxes = boxes.astype(np.float32)  # 型を統一
     # query_boxes = query_boxes.astype(np.float32)  # 型を統一
@@ -392,62 +401,84 @@ def calculate_iou_partly(gt_annos, dt_annos, metric, num_parts=50):
         metric: eval type. 0: bbox, 1: bev, 2: 3d
         num_parts: int. a parameter for fast calculate algorithm
     """
+    # 入力の長さが一致することを確認（サンプル数が同じであること）
     assert len(gt_annos) == len(dt_annos)
-    print(gt_annos[0])
+
+    # 各サンプルの検出数（dt）と真値数（gt）を配列として取得
     total_dt_num = np.stack([len(a["name"]) for a in dt_annos], 0)
     total_gt_num = np.stack([len(a["name"]) for a in gt_annos], 0)
+
+    # サンプル数と、計算を分割するパート分割を決定
     num_examples = len(gt_annos)
     split_parts = get_split_parts(num_examples, num_parts)
+
+    # パート毎の重なり（overlap）を格納するリスト
     parted_overlaps = []
     example_idx = 0
 
+    # ----- パート単位で IoU を計算（メモリ節約のため大きな配列を分割処理） -----
     for num_part in split_parts:
+        # 現在のパートに含まれるサンプル群を切り出す
         gt_annos_part = gt_annos[example_idx:example_idx + num_part]
         dt_annos_part = dt_annos[example_idx:example_idx + num_part]
+
+        # metric に応じて処理を分岐
         if metric == 0:
+            # 画像平面（bbox）での IoU を計算する場合
+            # 各サンプルの bbox を連結して大きな配列を作る
             gt_boxes = np.concatenate([a["bbox"] for a in gt_annos_part], 0)
             dt_boxes = np.concatenate([a["bbox"] for a in dt_annos_part], 0)
+            # 2D 画像領域でのオーバーラップを計算
             overlap_part = image_box_overlap(gt_boxes, dt_boxes)
+
         elif metric == 1:
-            loc = np.concatenate(
-                [a["location"][:, [0, 2]] for a in gt_annos_part], 0)
-            dims = np.concatenate(
-                [a["dimensions"][:, [0, 2]] for a in gt_annos_part], 0)
+            # BEV（Bird's-Eye View）での IoU を計算する場合
+            # location の x,z 成分、dimensions の x,z 成分、rotation を抽出して結合
+            loc = np.concatenate([a["location"][:, [0, 2]] for a in gt_annos_part], 0)
+            dims = np.concatenate([a["dimensions"][:, [0, 2]] for a in gt_annos_part], 0)
             rots = np.concatenate([a["rotation_y"] for a in gt_annos_part], 0)
-            gt_boxes = np.concatenate(
-                [loc, dims, rots[..., np.newaxis]], axis=1)
-            loc = np.concatenate(
-                [a["location"][:, [0, 2]] for a in dt_annos_part], 0)
-            dims = np.concatenate(
-                [a["dimensions"][:, [0, 2]] for a in dt_annos_part], 0)
+            gt_boxes = np.concatenate([loc, dims, rots[..., np.newaxis]], axis=1)
+
+            loc = np.concatenate([a["location"][:, [0, 2]] for a in dt_annos_part], 0)
+            dims = np.concatenate([a["dimensions"][:, [0, 2]] for a in dt_annos_part], 0)
             rots = np.concatenate([a["rotation_y"] for a in dt_annos_part], 0)
-            dt_boxes = np.concatenate(
-                [loc, dims, rots[..., np.newaxis]], axis=1)
-            overlap_part = bev_box_overlap(gt_boxes, dt_boxes).astype(
-                np.float64)
+            dt_boxes = np.concatenate([loc, dims, rots[..., np.newaxis]], axis=1)
+
+            # BEV 用の回転考慮 IoU を呼び出す
+            overlap_part = bev_box_overlap(gt_boxes, dt_boxes).astype(np.float64)
+
         elif metric == 2:
+            # 3D IoU（フル 3 次元）を計算する場合
+            # 各 box の位置、寸法、回転を結合して 3D ボックス表現（N x 7）を作る
             loc = np.concatenate([a["location"] for a in gt_annos_part], 0)
             dims = np.concatenate([a["dimensions"] for a in gt_annos_part], 0)
             rots = np.concatenate([a["rotation_y"] for a in gt_annos_part], 0)
-            gt_boxes = np.concatenate(
-                [loc, dims, rots[..., np.newaxis]], axis=1)
+            gt_boxes = np.concatenate([loc, dims, rots[..., np.newaxis]], axis=1)
+
             loc = np.concatenate([a["location"] for a in dt_annos_part], 0)
             dims = np.concatenate([a["dimensions"] for a in dt_annos_part], 0)
             rots = np.concatenate([a["rotation_y"] for a in dt_annos_part], 0)
-            dt_boxes = np.concatenate(
-                [loc, dims, rots[..., np.newaxis]], axis=1)
-            overlap_part = d3_box_overlap(gt_boxes, dt_boxes).astype(
-                np.float64)
+            dt_boxes = np.concatenate([loc, dims, rots[..., np.newaxis]], axis=1)
+
+            # 方向を考慮した BEV IoU を計算し、さらに高さ方向の重なりを反映して 3D IoU を得る
+            overlap_part = d3_box_overlap(gt_boxes, dt_boxes).astype(np.float64)
+
         else:
+            # 未知の metric が来たらエラー
             raise ValueError("unknown metric")
+
+        # パートごとの overlap 行列を保存
         parted_overlaps.append(overlap_part)
         example_idx += num_part
+
+    # ----- パート毎に計算した大きな overlap をサンプル単位に切り出して返却 -----
     overlaps = []
     example_idx = 0
     for j, num_part in enumerate(split_parts):
         gt_annos_part = gt_annos[example_idx:example_idx + num_part]
         dt_annos_part = dt_annos[example_idx:example_idx + num_part]
         gt_num_idx, dt_num_idx = 0, 0
+        # 各サンプルについて、パート内の適切なスライスを切り出す
         for i in range(num_part):
             gt_box_num = total_gt_num[example_idx + i]
             dt_box_num = total_dt_num[example_idx + i]
@@ -458,6 +489,9 @@ def calculate_iou_partly(gt_annos, dt_annos, metric, num_parts=50):
             dt_num_idx += dt_box_num
         example_idx += num_part
 
+    # overlaps: サンプル毎の (num_gt_i x num_dt_i) 行列リスト
+    # parted_overlaps: パート毎の大きな重なり行列
+    # total_gt_num / total_dt_num: 各サンプルの GT/DT 数
     return overlaps, parted_overlaps, total_gt_num, total_dt_num
 
 
@@ -515,8 +549,8 @@ def eval_class(gt_annos,
     """
     # print(gt_annos)
     # print(dt_annos)
-    print(len(gt_annos))
-    print(len(dt_annos))
+    # print(len(gt_annos))
+    # print(len(dt_annos))
     assert len(gt_annos) == len(dt_annos)
     num_examples = len(gt_annos)
     split_parts = get_split_parts(num_examples, num_parts)
@@ -687,7 +721,11 @@ def do_coco_style_eval(gt_annos, dt_annos, current_classes, overlap_ranges,
     return mAP_bbox, mAP_bev, mAP_3d, mAP_aos
 
 
-def get_official_eval_result(gt_annos, dt_annos, current_classes, PR_detail_dict=None):
+def get_official_eval_result(gt_annos, dt_annos, current_classes, PR_detail_dict=None, ignore_difficulty=False):
+    # Provide an option to disable KITTI difficulty filtering when computing AP.
+    global IGNORE_DIFFICULTY
+    prev_ignore = globals().get('IGNORE_DIFFICULTY', False)
+    IGNORE_DIFFICULTY = bool(ignore_difficulty)
     # overlap_0_7 = np.array([[0.7, 0.5, 0.5, 0.7,
     #                          0.5, 0.7], [0.7, 0.5, 0.5, 0.7, 0.5, 0.7],
     #                         [0.7, 0.5, 0.5, 0.7, 0.5, 0.7]])
@@ -700,15 +738,32 @@ def get_official_eval_result(gt_annos, dt_annos, current_classes, PR_detail_dict
     # overlap_0_5 = np.array([[0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.5, 0.5],
     #                         [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.25, 0.25],
     #                         [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.25, 0.25]])
-    overlap_0_7 = np.array([[0.7, 0.5, 0.5, 0.7, 0.5, 0.7, 0.7, 0.5, 0.5, 0.5, 0.5, 0.5],
-                            [0.7, 0.5, 0.5, 0.7, 0.5, 0.7, 0.7, 0.5, 0.5, 0.5, 0.5, 0.5],
-                            [0.7, 0.5, 0.5, 0.7, 0.5, 0.7, 0.7, 0.5, 0.5, 0.5, 0.5, 0.5]])
-    overlap_0_5 = np.array([[0.7, 0.5, 0.5, 0.7, 0.5, 0.5, 0.5, 0.25, 0.25, 0.25, 0.25, 0.25],
-                            [0.5, 0.25, 0.25, 0.5, 0.25, 0.5, 0.5, 0.25, 0.25, 0.25, 0.25, 0.25],
-                            [0.5, 0.25, 0.25, 0.5, 0.25, 0.5, 0.5, 0.25, 0.25, 0.25, 0.25, 0.25]])
+    # overlap_0_7 = np.array([[0.7, 0.5, 0.5, 0.7, 0.5, 0.7, 0.7, 0.5, 0.5, 0.5, 0.5, 0.5],
+    #                         [0.7, 0.5, 0.5, 0.7, 0.5, 0.7, 0.7, 0.5, 0.5, 0.5, 0.5, 0.5],
+    #                         [0.7, 0.5, 0.5, 0.7, 0.5, 0.7, 0.7, 0.5, 0.5, 0.5, 0.5, 0.5]])
+    # overlap_0_5 = np.array([[0.7, 0.5, 0.5, 0.7, 0.5, 0.5, 0.5, 0.25, 0.25, 0.25, 0.25, 0.25],
+    #                         [0.5, 0.25, 0.25, 0.5, 0.25, 0.5, 0.5, 0.25, 0.25, 0.25, 0.25, 0.25],
+    #                         [0.5, 0.25, 0.25, 0.5, 0.25, 0.5, 0.5, 0.25, 0.25, 0.25, 0.25, 0.25]])
     # overlap_0_7 = np.array([[0.7, 0.5, 0.7], [0.7, 0.5, 0.7], [0.7, 0.5, 0.7]])
     # overlap_0_5 = np.array([[0.7, 0.5, 0.7], [0.5, 0.25, 0.5], [0.5, 0.25, 0.5]])
-    min_overlaps = np.stack([overlap_0_7, overlap_0_5], axis=0)  # [2, 3, 5]
+    # min_overlaps: [num_minoverlap, metric, num_class]
+    # min_overlaps の説明:
+    # shape = (num_minoverlap, num_metric, num_class)
+    #  - axis 0 (num_minoverlap): 閾値セットのインデックス（例: 0 = 0.7 系, 1 = 0.5 系）
+    #  - axis 1 (num_metric): 評価種別 (0 = bbox (画像2D), 1 = BEV, 2 = 3D)
+    #  - axis 2 (num_class): クラスインデックス（0..num_class-1）。この実装では num_class=12 の想定
+    # 0.3, 0.5, 0.7 の3段階評価の場合(全クラスで同じ閾値を使用する場合)(12クラス想定):
+    overlap_0_3 = np.array([[0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3],
+                          [0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3],
+                          [0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3]])
+    overlap_0_5 = np.array([[0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+                             [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5],
+                             [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]])
+    overlap_0_7 = np.array([[0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7],
+                             [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7],
+                             [0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7]])
+    # min_overlaps = np.stack([overlap_0_7, overlap_0_5], axis=0)  # [2, 3, 5]
+    min_overlaps = np.stack([overlap_0_3, overlap_0_5, overlap_0_7], axis=0)  # [3, 3, 12]
     # class_to_name = {
     #     0: 'Car',
     #     1: 'TrashCan',
@@ -732,7 +787,7 @@ def get_official_eval_result(gt_annos, dt_annos, current_classes, PR_detail_dict
     # class_to_name = {
     #     0: 'Car',
     #     1: 'Pedestrian',
-    #     2: 'Truck',
+    #     2: 'Truck'
     # }
     name_to_class = {v: n for n, v in class_to_name.items()}
     if not isinstance(current_classes, (list, tuple)):
@@ -756,74 +811,36 @@ def get_official_eval_result(gt_annos, dt_annos, current_classes, PR_detail_dict
     mAPbbox, mAPbev, mAP3d, mAPaos, mAPbbox_R40, mAPbev_R40, mAP3d_R40, mAPaos_R40 = do_eval(
         gt_annos, dt_annos, current_classes, min_overlaps, compute_aos, PR_detail_dict=PR_detail_dict)
 
+    # restore global flag
+    IGNORE_DIFFICULTY = prev_ignore
+
     ret_dict = {}
     for j, curcls in enumerate(current_classes):
-        # mAP threshold array: [num_minoverlap, metric, class]
-        # mAP result: [num_class, num_diff, num_minoverlap]
+        # For each IoU threshold, produce a single AP value per class by averaging over difficulties
         for i in range(min_overlaps.shape[0]):
-            result += print_str(
-                (f"{class_to_name[curcls]} "
-                 "AP@{:.2f}, {:.2f}, {:.2f}:".format(*min_overlaps[i, :, j])))
-            result += print_str((f"bbox AP:{mAPbbox[j, 0, i]:.4f}, "
-                                 f"{mAPbbox[j, 1, i]:.4f}, "
-                                 f"{mAPbbox[j, 2, i]:.4f}"))
-            result += print_str((f"bev  AP:{mAPbev[j, 0, i]:.4f}, "
-                                 f"{mAPbev[j, 1, i]:.4f}, "
-                                 f"{mAPbev[j, 2, i]:.4f}"))
-            result += print_str((f"3d   AP:{mAP3d[j, 0, i]:.4f}, "
-                                 f"{mAP3d[j, 1, i]:.4f}, "
-                                 f"{mAP3d[j, 2, i]:.4f}"))
+            overlap_val = float(min_overlaps[i, 0, j])
+            ov_key = f"{int(overlap_val*100):02d}"
+            # average across difficulty axis (axis 1)
+            try:
+                avg_3d = float(np.mean(mAP3d_R40[j, :, i]))
+            except Exception:
+                avg_3d = float(mAP3d_R40[j, 1, i]) if mAP3d_R40.shape[1] > 1 else float(mAP3d_R40[j, 0, i])
+            try:
+                avg_bev = float(np.mean(mAPbev_R40[j, :, i]))
+            except Exception:
+                avg_bev = float(mAPbev_R40[j, 1, i]) if mAPbev_R40.shape[1] > 1 else float(mAPbev_R40[j, 0, i])
+            try:
+                avg_img = float(np.mean(mAPbbox_R40[j, :, i]))
+            except Exception:
+                avg_img = float(mAPbbox_R40[j, 1, i]) if mAPbbox_R40.shape[1] > 1 else float(mAPbbox_R40[j, 0, i])
 
-            if compute_aos:
-                result += print_str((f"aos  AP:{mAPaos[j, 0, i]:.2f}, "
-                                     f"{mAPaos[j, 1, i]:.2f}, "
-                                     f"{mAPaos[j, 2, i]:.2f}"))
-                # if i == 0:
-                   # ret_dict['%s_aos/easy' % class_to_name[curcls]] = mAPaos[j, 0, 0]
-                   # ret_dict['%s_aos/moderate' % class_to_name[curcls]] = mAPaos[j, 1, 0]
-                   # ret_dict['%s_aos/hard' % class_to_name[curcls]] = mAPaos[j, 2, 0]
+            # populate single-key entries (no easy/moderate/hard)
+            ret_dict[f"{class_to_name[curcls]}_3d_R40_{ov_key}"] = avg_3d
+            ret_dict[f"{class_to_name[curcls]}_bev_R40_{ov_key}"] = avg_bev
+            ret_dict[f"{class_to_name[curcls]}_image_R40_{ov_key}"] = avg_img
 
-            result += print_str(
-                (f"{class_to_name[curcls]} "
-                 "AP_R40@{:.2f}, {:.2f}, {:.2f}:".format(*min_overlaps[i, :, j])))
-            result += print_str((f"bbox AP:{mAPbbox_R40[j, 0, i]:.4f}, "
-                                 f"{mAPbbox_R40[j, 1, i]:.4f}, "
-                                 f"{mAPbbox_R40[j, 2, i]:.4f}"))
-            result += print_str((f"bev  AP:{mAPbev_R40[j, 0, i]:.4f}, "
-                                 f"{mAPbev_R40[j, 1, i]:.4f}, "
-                                 f"{mAPbev_R40[j, 2, i]:.4f}"))
-            result += print_str((f"3d   AP:{mAP3d_R40[j, 0, i]:.4f}, "
-                                 f"{mAP3d_R40[j, 1, i]:.4f}, "
-                                 f"{mAP3d_R40[j, 2, i]:.4f}"))
-            if compute_aos:
-                result += print_str((f"aos  AP:{mAPaos_R40[j, 0, i]:.2f}, "
-                                     f"{mAPaos_R40[j, 1, i]:.2f}, "
-                                     f"{mAPaos_R40[j, 2, i]:.2f}"))
-                if i == 0:
-                   ret_dict['%s_aos/easy_R40' % class_to_name[curcls]] = mAPaos_R40[j, 0, 0]
-                   ret_dict['%s_aos/moderate_R40' % class_to_name[curcls]] = mAPaos_R40[j, 1, 0]
-                   ret_dict['%s_aos/hard_R40' % class_to_name[curcls]] = mAPaos_R40[j, 2, 0]
-
-            if i == 0:
-                # ret_dict['%s_3d/easy' % class_to_name[curcls]] = mAP3d[j, 0, 0]
-                # ret_dict['%s_3d/moderate' % class_to_name[curcls]] = mAP3d[j, 1, 0]
-                # ret_dict['%s_3d/hard' % class_to_name[curcls]] = mAP3d[j, 2, 0]
-                # ret_dict['%s_bev/easy' % class_to_name[curcls]] = mAPbev[j, 0, 0]
-                # ret_dict['%s_bev/moderate' % class_to_name[curcls]] = mAPbev[j, 1, 0]
-                # ret_dict['%s_bev/hard' % class_to_name[curcls]] = mAPbev[j, 2, 0]
-                # ret_dict['%s_image/easy' % class_to_name[curcls]] = mAPbbox[j, 0, 0]
-                # ret_dict['%s_image/moderate' % class_to_name[curcls]] = mAPbbox[j, 1, 0]
-                # ret_dict['%s_image/hard' % class_to_name[curcls]] = mAPbbox[j, 2, 0]
-
-                ret_dict['%s_3d/easy_R40' % class_to_name[curcls]] = mAP3d_R40[j, 0, 0]
-                ret_dict['%s_3d/moderate_R40' % class_to_name[curcls]] = mAP3d_R40[j, 1, 0]
-                ret_dict['%s_3d/hard_R40' % class_to_name[curcls]] = mAP3d_R40[j, 2, 0]
-                ret_dict['%s_bev/easy_R40' % class_to_name[curcls]] = mAPbev_R40[j, 0, 0]
-                ret_dict['%s_bev/moderate_R40' % class_to_name[curcls]] = mAPbev_R40[j, 1, 0]
-                ret_dict['%s_bev/hard_R40' % class_to_name[curcls]] = mAPbev_R40[j, 2, 0]
-                ret_dict['%s_image/easy_R40' % class_to_name[curcls]] = mAPbbox_R40[j, 0, 0]
-                ret_dict['%s_image/moderate_R40' % class_to_name[curcls]] = mAPbbox_R40[j, 1, 0]
-                ret_dict['%s_image/hard_R40' % class_to_name[curcls]] = mAPbbox_R40[j, 2, 0]
+            # Also append to human-readable result string
+            result += print_str((f"{class_to_name[curcls]} AP_R40@{overlap_val:.2f}: 3D={avg_3d:.4f}, BEV={avg_bev:.4f}, IMG={avg_img:.4f}"))
 
     return result, ret_dict
 
