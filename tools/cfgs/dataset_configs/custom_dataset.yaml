@@ -1,5 +1,5 @@
 DATASET: 'CustomDataset'
-DATA_PATH: '/home/nogu/OpenPCDet_iti8/data/custom'
+DATA_PATH: '/home/nogu/OpenPCDet/data/custom'
 
 #POINT_CLOUD_RANGE: [-75.2, -75.2, -2, 75.2, 75.2, 4]
 # POINT_CLOUD_RANGE: [-32.0, -32.0, -3, 32.0, 32.0, 5]
