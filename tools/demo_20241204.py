@@ -159,10 +159,10 @@ def main():
                 print(f"Label: {selected_labels[i]}")
                 print("---------------")
 
-            # V.draw_scenes(
-            #     points=data_dict['points'][:, 1:], ref_boxes=selected_boxes,
-            #     ref_scores=selected_scores, ref_labels=selected_labels
-            #     )
+            V.draw_scenes(
+                points=data_dict['points'][:, 1:], ref_boxes=selected_boxes,
+                ref_scores=selected_scores, ref_labels=selected_labels
+                )
 
             # if not OPEN3D_FLAG:
             #     mlab.show(stop=True)
