@@ -14,7 +14,7 @@ cd "$BASE_DIR"
 
 DEFAULT_BATCH=16
 DEFAULT_WORKERS=1
-DEFAULT_EPOCHS=100
+DEFAULT_EPOCHS=80 #100
 
 for cfg in "$@"; do
   echo "========================"
