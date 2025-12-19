@@ -127,8 +127,8 @@ def eval_one_epoch(cfg, args, model, dataloader, epoch_id, logger, dist_test=Fal
         progress_bar = tqdm.tqdm(total=len(dataloader), leave=True, desc='eval', dynamic_ncols=True)
     start_time = time.time()
     for i, batch_dict in enumerate(dataloader):
-        # iを表示
-        print("i:", i)
+        # iを表示（デバッグ出力をコメントアウト）
+        # print("i:", i)
         load_data_to_gpu(batch_dict)
 
         if getattr(args, 'infer_time', False):
@@ -138,19 +138,22 @@ def eval_one_epoch(cfg, args, model, dataloader, epoch_id, logger, dist_test=Fal
             pred_dicts, ret_dict = model(batch_dict)
 
         # デバッグ出力: バッチ内の frame_id と pred_dicts の要素数・score の形状を表示
+        # -> 評価時の冗長出力はコメントアウト
         try:
-            print("DEBUG: batch frame_ids=", batch_dict.get('frame_id', None))
-            print("DEBUG: pred_dicts_len=", len(pred_dicts))
-            for j, pd in enumerate(pred_dicts):
-                scores = pd.get('pred_scores', None)
-                try:
-                    num_boxes = 0 if scores is None else (scores.shape[0] if hasattr(scores, 'shape') else len(scores))
-                except Exception:
-                    num_boxes = 'unknown'
-                keys = list(pd.keys()) if isinstance(pd, dict) else None
-                print(f"DEBUG: pred[{j}] num_boxes={num_boxes}, keys={keys}")
-        except Exception as e:
-            print("DEBUG: failed to print pred_dicts info", e)
+            # print("DEBUG: batch frame_ids=", batch_dict.get('frame_id', None))
+            # print("DEBUG: pred_dicts_len=", len(pred_dicts))
+            # for j, pd in enumerate(pred_dicts):
+            #     scores = pd.get('pred_scores', None)
+            #     try:
+            #         num_boxes = 0 if scores is None else (scores.shape[0] if hasattr(scores, 'shape') else len(scores))
+            #     except Exception:
+            #         num_boxes = 'unknown'
+            #     keys = list(pd.keys()) if isinstance(pd, dict) else None
+            #     print(f"DEBUG: pred[{j}] num_boxes={num_boxes}, keys={keys}")
+            pass
+        except Exception:
+            # suppressed debug print
+            pass
 
         disp_dict = {}
 
@@ -342,8 +345,8 @@ def eval_one_epoch(cfg, args, model, dataloader, epoch_id, logger, dist_test=Fal
                     continue
                 # find top predicted class for this GT
                 pred_idx = int(conf[i].argmax())
-                if pred_idx != i and conf[i, pred_idx] > 0:
-                    logger.info(f"GT {gn} most predicted as {class_names_dbg[pred_idx]}: {conf[i,pred_idx]} / {int(row_sums[i])}")
+                # if pred_idx != i and conf[i, pred_idx] > 0:
+                #     logger.info(f"GT {gn} most predicted as {class_names_dbg[pred_idx]}: {conf[i,pred_idx]} / {int(row_sums[i])}")
         except Exception as e:
             logger.exception('Failed to save confusion matrix: %s' % e)
     except Exception:
@@ -358,7 +361,7 @@ def eval_one_epoch(cfg, args, model, dataloader, epoch_id, logger, dist_test=Fal
         output_path=final_output_dir
      )
 
-    logger.info(result_str)
+    # logger.info(result_str)
     ret_dict.update(result_dict)
 
     # --- 追加: ret_dict に基づき IoU ごとの mAP を計算して格納する ---
@@ -427,6 +430,17 @@ def eval_one_epoch(cfg, args, model, dataloader, epoch_id, logger, dist_test=Fal
                     new_r = {k: r.get(k, '') for k in union_fields}
                     writer.writerow(new_r)
                 writer.writerow({k: row.get(k, '') for k in union_fields})
+
+    # --- 追加: ターミナルにも CSV ヘッダと値を出力 ---
+    try:
+        # 一貫した順序で表示するためのキー一覧を作成
+        display_keys = ['epoch', 'split'] + [k for k in list(row.keys()) if k not in ('epoch', 'split')]
+        header_line = ','.join(display_keys)
+        value_line = ','.join([str(row.get(k, '')) for k in display_keys])
+        logger.info('EVAL_CSV_HEADER: %s' % header_line)
+        logger.info('EVAL_CSV_VALUES: %s' % value_line)
+    except Exception:
+        pass
 
     logger.info('Result is saved to %s' % final_output_dir)
     logger.info('****************Evaluation done.*****************')

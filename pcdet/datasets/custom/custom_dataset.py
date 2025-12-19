@@ -360,30 +360,30 @@ class CustomDataset(DatasetTemplate):
             output_path:
         Returns:
         """
-        # --- 追加: 実行時診断用デバッグ出力 ---
-        try:
-            print(f"[DEBUG] generate_prediction_dicts: class_names (len={len(class_names)}): {class_names}")
-        except Exception:
-            pass
+        # # --- 追加: 実行時診断用デバッグ出力 ---
+        # try:
+        #     print(f"[DEBUG] generate_prediction_dicts: class_names (len={len(class_names)}): {class_names}")
+        # except Exception:
+        #     pass
 
-        # Try to read possible CLASS_NAMES saved in config to detect training/inference mismatch
-        try:
-            from pcdet.config import cfg as _cfg
-            cfg_class_names = getattr(_cfg, 'CLASS_NAMES', None)
-            if cfg_class_names is None:
-                model_cfg = getattr(_cfg, 'MODEL', None)
-                if isinstance(model_cfg, dict):
-                    cfg_class_names = model_cfg.get('CLASS_NAMES', None)
-            if cfg_class_names is not None:
-                try:
-                    print(f"[DEBUG] Found cfg.CLASS_NAMES (len={len(cfg_class_names)}): {cfg_class_names}")
-                except Exception:
-                    pass
-            else:
-                cfg_class_names = None
-        except Exception:
-            cfg_class_names = None
-        # --- 診断出力ここまで ---
+        # # Try to read possible CLASS_NAMES saved in config to detect training/inference mismatch
+        # try:
+        #     from pcdet.config import cfg as _cfg
+        #     cfg_class_names = getattr(_cfg, 'CLASS_NAMES', None)
+        #     if cfg_class_names is None:
+        #         model_cfg = getattr(_cfg, 'MODEL', None)
+        #         if isinstance(model_cfg, dict):
+        #             cfg_class_names = model_cfg.get('CLASS_NAMES', None)
+        #     if cfg_class_names is not None:
+        #         try:
+        #             print(f"[DEBUG] Found cfg.CLASS_NAMES (len={len(cfg_class_names)}): {cfg_class_names}")
+        #         except Exception:
+        #             pass
+        #     else:
+        #         cfg_class_names = None
+        # except Exception:
+        #     cfg_class_names = None
+        # # --- 診断出力ここまで ---
 
         # Cache for trained checkpoint class names and remap table
         _trained_class_names_cache = None
@@ -510,11 +510,11 @@ class CustomDataset(DatasetTemplate):
                 if batch_index < 5:
                     import numpy as _np
                     unique_vals, counts = _np.unique(pred_labels.astype(int), return_counts=True)
-                    print(f"[DEBUG] sample {batch_index} raw pred_labels unique: {dict(zip(unique_vals.tolist(), counts.tolist()))}")
+                    # print(f"[DEBUG] sample {batch_index} raw pred_labels unique: {dict(zip(unique_vals.tolist(), counts.tolist()))}")
                     # show mapping from index -> class name (before MAP_CLASS_TO_KITTI)
                     cls_arr_dbg = np.array(class_names)
                     mapping_preview = {int(v): cls_arr_dbg[int(v)] if 0 <= int(v) < len(cls_arr_dbg) else 'IDX_OOB' for v in unique_vals}
-                    print(f"[DEBUG] sample {batch_index} index->class mapping (pre-MAP): {mapping_preview}")
+                    # print(f"[DEBUG] sample {batch_index} index->class mapping (pre-MAP): {mapping_preview}")
             except Exception:
                 pass
 
@@ -524,7 +524,8 @@ class CustomDataset(DatasetTemplate):
                     max_label = int(pred_labels.max())
                     min_label = int(pred_labels.min())
                     if max_label >= len(class_names) or min_label < 0:
-                        print(f"[WARNING] sample {batch_index} pred_labels range [{min_label},{max_label}] outside class_names len {len(class_names)} -> possible class-index mismatch (different ordering, 1-based vs 0-based, or trained with a different class list).")
+                        # print(f"[WARNING] sample {batch_index} pred_labels range [{min_label},{max_label}] outside class_names len {len(class_names)} -> possible class-index mismatch (different ordering, 1-based vs 0-based, or trained with a different class list).")
+                        pass
             except Exception:
                 pass
             # --- 範囲チェックここまで ---
@@ -538,7 +539,8 @@ class CustomDataset(DatasetTemplate):
                     if pmin >= 1 and pmax <= len(class_names):
                         # Most likely 1-based labels produced by model; convert to 0-based
                         try:
-                            print(f"[DEBUG] Converting pred_labels from 1-based to 0-based for sample {batch_index}")
+                            # print(f"[DEBUG] Converting pred_labels from 1-based to 0-based for sample {batch_index}")
+                            pass
                         except Exception:
                             pass
                         pred_labels = (pred_labels.astype(int) - 1).astype(pred_labels.dtype)
@@ -571,7 +573,8 @@ class CustomDataset(DatasetTemplate):
                             mapped[mask] = _train_to_eval_idx_cache[pl[mask]]
                         pred_labels = mapped
                         try:
-                            print(f"[DEBUG] Remapped pred_labels using checkpoint CLASS_NAMES -> eval CLASS_NAMES")
+                            # print(f"[DEBUG] Remapped pred_labels using checkpoint CLASS_NAMES -> eval CLASS_NAMES")
+                            pass
                         except Exception:
                             pass
             except Exception:
@@ -678,57 +681,57 @@ class CustomDataset(DatasetTemplate):
         eval_det_annos = copy.deepcopy(det_annos)
         eval_gt_annos = [copy.deepcopy(info['annos']) for info in self.custom_infos]
 
-        # 長さを確認
-        print("eval_det_annos length: ", len(eval_det_annos))
-        print("eval_gt_annos length: ", len(eval_gt_annos))
+        # # 長さを確認
+        # print("eval_det_annos length: ", len(eval_det_annos))
+        # print("eval_gt_annos length: ", len(eval_gt_annos))
 
-        # --- デバッグ出力を追加: マッピング前 / マッピング後のクラス名確認 ---
-        try:
-            map_name_to_kitti_dbg = self.map_class_to_kitti
-        except Exception:
-            map_name_to_kitti_dbg = None
+        # # --- デバッグ出力を追加: マッピング前 / マッピング後のクラス名確認 ---
+        # try:
+        #     map_name_to_kitti_dbg = self.map_class_to_kitti
+        # except Exception:
+        #     map_name_to_kitti_dbg = None
 
-        # マッピング前のユニークなクラス名
-        orig_gt_names = set()
-        for a in eval_gt_annos:
-            names = a.get('name', [])
-            orig_gt_names.update([str(n) for n in names])
-        orig_dt_names = set()
-        for a in eval_det_annos:
-            names = a.get('name', [])
-            orig_dt_names.update([str(n) for n in names])
-        print("orig gt unique:", orig_gt_names)
-        print("orig dt unique:", orig_dt_names)
+        # # マッピング前のユニークなクラス名
+        # orig_gt_names = set()
+        # for a in eval_gt_annos:
+        #     names = a.get('name', [])
+        #     orig_gt_names.update([str(n) for n in names])
+        # orig_dt_names = set()
+        # for a in eval_det_annos:
+        #     names = a.get('name', [])
+        #     orig_dt_names.update([str(n) for n in names])
+        # print("orig gt unique:", orig_gt_names)
+        # print("orig dt unique:", orig_dt_names)
 
-        if map_name_to_kitti_dbg:
-            mapped_gt = [[map_name_to_kitti_dbg.get(n, n) for n in a.get('name', [])] for a in eval_gt_annos]
-            mapped_dt = [[map_name_to_kitti_dbg.get(n, n) for n in a.get('name', [])] for a in eval_det_annos]
-            print("mapped gt unique:", set(sum(mapped_gt, [])))
-            print("mapped dt unique:", set(sum(mapped_dt, [])))
-            for i in range(min(5, len(mapped_gt))):
-                print(f"sample {i} mapped gt:", mapped_gt[i], "dt:", mapped_dt[i])
+        # if map_name_to_kitti_dbg:
+        #     mapped_gt = [[map_name_to_kitti_dbg.get(n, n) for n in a.get('name', [])] for a in eval_gt_annos]
+        #     mapped_dt = [[map_name_to_kitti_dbg.get(n, n) for n in a.get('name', [])] for a in eval_det_annos]
+        #     print("mapped gt unique:", set(sum(mapped_gt, [])))
+        #     print("mapped dt unique:", set(sum(mapped_dt, [])))
+        #     for i in range(min(5, len(mapped_gt))):
+        #         print(f"sample {i} mapped gt:", mapped_gt[i], "dt:", mapped_dt[i])
 
-            # --- 追加: クラスごとの総数を集計して表示 ---
-            from collections import Counter
-            gt_flat = sum(mapped_gt, [])
-            dt_flat = sum(mapped_dt, [])
-            gt_cnt = Counter(gt_flat)
-            dt_cnt = Counter(dt_flat)
-            all_classes = sorted(set(list(gt_cnt.keys()) + list(dt_cnt.keys())))
-            print("\nClass counts summary:")
-            for c in all_classes:
-                print(f"  {c}: GT={gt_cnt.get(c,0)}  DT={dt_cnt.get(c,0)}")
+        #     # --- 追加: クラスごとの総数を集計して表示 ---
+        #     from collections import Counter
+        #     gt_flat = sum(mapped_gt, [])
+        #     dt_flat = sum(mapped_dt, [])
+        #     gt_cnt = Counter(gt_flat)
+        #     dt_cnt = Counter(dt_flat)
+        #     all_classes = sorted(set(list(gt_cnt.keys()) + list(dt_cnt.keys())))
+        #     print("\nClass counts summary:")
+        #     for c in all_classes:
+        #         print(f"  {c}: GT={gt_cnt.get(c,0)}  DT={dt_cnt.get(c,0)}")
 
-            # Show top classes where DT > GT (possible overprediction)
-            overpred = [(c, dt_cnt.get(c,0)-gt_cnt.get(c,0)) for c in all_classes]
-            overpred = sorted(overpred, key=lambda x: x[1], reverse=True)
-            print("\nTop over-predicted classes (DT-GT):")
-            for c, diff in overpred[:5]:
-                print(f"  {c}: {diff}")
-            # --- 追加ここまで ---
-        else:
-            print("No MAP_CLASS_TO_KITTI defined; skipping mapped-name debug.")
-        # --- デバッグ出力ここまで ---
+        #     # Show top classes where DT > GT (possible overprediction)
+        #     overpred = [(c, dt_cnt.get(c,0)-gt_cnt.get(c,0)) for c in all_classes]
+        #     overpred = sorted(overpred, key=lambda x: x[1], reverse=True)
+        #     print("\nTop over-predicted classes (DT-GT):")
+        #     for c, diff in overpred[:5]:
+        #         print(f"  {c}: {diff}")
+        #     # --- 追加ここまで ---
+        # else:
+        #     print("No MAP_CLASS_TO_KITTI defined; skipping mapped-name debug.")
+        # # --- デバッグ出力ここまで ---
 
         ap_result_str, ap_dict = kitti_eval(eval_det_annos, eval_gt_annos, self.map_class_to_kitti)
 

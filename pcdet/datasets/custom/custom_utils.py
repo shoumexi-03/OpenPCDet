@@ -11,19 +11,19 @@ def transform_annotations_to_kitti_format(annos, map_name_to_kitti=None, info_wi
     Returns:
 
     """
-    # Debug: report a summary of incoming class names (first few samples)
-    try:
-        preview_n = min(5, len(annos))
-        for ai in range(preview_n):
-            a = annos[ai]
-            names = a.get('name', a.get('gt_names', np.array([])))
-            try:
-                uniq = np.unique(names)
-            except Exception:
-                uniq = names
-            print(f"DEBUG: transform_annotations_to_kitti_format: anno[{ai}] names_before_unique: {uniq}")
-    except Exception:
-        pass
+    # # Debug: report a summary of incoming class names (first few samples)
+    # try:
+    #     preview_n = min(5, len(annos))
+    #     for ai in range(preview_n):
+    #         a = annos[ai]
+    #         names = a.get('name', a.get('gt_names', np.array([])))
+    #         try:
+    #             uniq = np.unique(names)
+    #         except Exception:
+    #             uniq = names
+    #         print(f"DEBUG: transform_annotations_to_kitti_format: anno[{ai}] names_before_unique: {uniq}")
+    # except Exception:
+    #     pass
 
     unmapped = set()
     for anno in annos:
@@ -78,20 +78,20 @@ def transform_annotations_to_kitti_format(annos, map_name_to_kitti=None, info_wi
             anno['location'] = anno['dimensions'] = np.zeros((0, 3))
             anno['rotation_y'] = anno['alpha'] = np.zeros(0)
 
-    # Debug: report unmapped class names and preview after mapping
-    if len(unmapped) > 0:
-        print(f"WARN: transform_annotations_to_kitti_format: unmapped class names encountered: {sorted(list(unmapped))}")
-    try:
-        preview_n = min(5, len(annos))
-        for ai in range(preview_n):
-            a = annos[ai]
-            try:
-                uniq = np.unique(a['name'])
-            except Exception:
-                uniq = a['name']
-            print(f"DEBUG: transform_annotations_to_kitti_format: anno[{ai}] names_after_unique: {uniq}")
-    except Exception:
-        pass
+    # # Debug: report unmapped class names and preview after mapping
+    # if len(unmapped) > 0:
+    #     print(f"WARN: transform_annotations_to_kitti_format: unmapped class names encountered: {sorted(list(unmapped))}")
+    # try:
+    #     preview_n = min(5, len(annos))
+    #     for ai in range(preview_n):
+    #         a = annos[ai]
+    #         try:
+    #             uniq = np.unique(a['name'])
+    #         except Exception:
+    #             uniq = a['name']
+    #         print(f"DEBUG: transform_annotations_to_kitti_format: anno[{ai}] names_after_unique: {uniq}")
+    # except Exception:
+    #     pass
 
     return annos
 

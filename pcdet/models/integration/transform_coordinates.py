@@ -140,7 +140,12 @@ def transform_coordinates(x_conv_points_2, voxel_size, voxel_scale, point_cloud_
     
     # フィルタリング
     new_indices = new_indices[valid_mask]
-    features = torch.tensor(features, dtype=torch.float32, device=device)[valid_mask]
+    # features が既に Tensor の場合と numpy 等の場合で安全に処理する
+    if not isinstance(features, torch.Tensor):
+        features = torch.as_tensor(features, dtype=torch.float32, device=device)
+    else:
+        features = features.clone().detach().to(device).float()
+    features = features[valid_mask]
     # featuresをtorchに
     # features = torch.tensor(features, dtype=torch.float32, device=device)
     new_spatial_shape = grid_size.tolist()
@@ -266,7 +271,12 @@ def adjust_sparse_tensor_range(x_conv_points_1, voxel_size, voxel_scale, point_c
     
     # フィルタリング
     new_indices = new_indices[valid_mask]
-    features = torch.tensor(features, dtype=torch.float32, device=device)[valid_mask]
+    # features が既に Tensor の場合と numpy 等の場合で安全に処理する
+    if not isinstance(features, torch.Tensor):
+        features = torch.as_tensor(features, dtype=torch.float32, device=device)
+    else:
+        features = features.clone().detach().to(device).float()
+    features = features[valid_mask]
     batch_indices_filtered = x_conv_points_1.indices[:, :1][valid_mask]
     new_spatial_shape = grid_size.tolist()
     
