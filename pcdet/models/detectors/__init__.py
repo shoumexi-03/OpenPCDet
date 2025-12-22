@@ -27,6 +27,7 @@ from .voxel_rcnn_sc_compress import VoxelRCNN_SC_Compress_Server
 from .voxel_rcnn_sc_compress import VoxelRCNN_SC_Compress_Edge
 from .voxel_rcnn_multi import VoxelRCNN_Multi, VoxelRCNN_Multi_Edge, VoxelRCNN_Multi_Server
 from .voxel_rcnn_multi_int8 import VoxelRCNN_Multi_Int8
+from .voxel_rcnn_multi_downsampling import VoxelRCNN_Multi_Downsampling
 
 __all__ = {
     'Detector3DTemplate': Detector3DTemplate,
@@ -51,6 +52,7 @@ __all__ = {
     'VoxelRCNN_Multi_Edge': VoxelRCNN_Multi_Edge,
     'VoxelRCNN_Multi_Server': VoxelRCNN_Multi_Server,
     'VoxelRCNN_Multi_Int8': VoxelRCNN_Multi_Int8,
+    'VoxelRCNN_Multi_Downsampling': VoxelRCNN_Multi_Downsampling,
     'CenterPoint': CenterPoint,
     'PillarNet': PillarNet,
     'PVRCNNPlusPlus': PVRCNNPlusPlus,

@@ -181,9 +181,9 @@ class VoxelBackBone8x_From2(nn.Module):
         # )
         block = post_act_block
 
-        self.conv1 = spconv.SparseSequential(
-            block(16, 16, 3, norm_fn=norm_fn, padding=1, indice_key='subm1'),
-        )
+        # self.conv1 = spconv.SparseSequential(
+        #     block(16, 16, 3, norm_fn=norm_fn, padding=1, indice_key='subm1'),
+        # )
 
         self.conv2 = spconv.SparseSequential(
             # [1600, 1408, 41] <- [800, 704, 21]
