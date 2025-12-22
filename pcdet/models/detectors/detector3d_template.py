@@ -22,7 +22,7 @@ class Detector3DTemplate(nn.Module):
 
         self.module_topology = [
             'vfe', 'vfe_1', 'vfe_2', 'backbone_3d', 'backbone_3d_first_1', 'backbone_3d_first_2', 
-            'integration', 'compression', 'decompression', 'backbone_3d_second', 
+            'compression', 'decompression', 'integration', 'backbone_3d_second', 
             'map_to_bev_module', 'pfe', 'backbone_2d', 'dense_head',  'point_head', 'roi_head',
         ]
 
