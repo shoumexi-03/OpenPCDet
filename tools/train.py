@@ -55,6 +55,8 @@ def parse_config():
     parser.add_argument('--ckpt_save_time_interval', type=int, default=300, help='in terms of seconds')
     parser.add_argument('--wo_gpu_stat', action='store_true', help='')
     parser.add_argument('--use_amp', action='store_true', help='use mix precision training')
+    parser.add_argument('--resume_timestamp', type=str, default=None,
+                        help='use existing train timestamp directory to resume (format YYYYmmddHHMMSS)')
     
 
     args = parser.parse_args()
@@ -94,17 +96,25 @@ def main():
         common_utils.set_random_seed(666 + cfg.LOCAL_RANK)
 
     output_dir = cfg.ROOT_DIR / 'output' / cfg.EXP_GROUP_PATH / cfg.TAG / args.extra_tag
-    # 既存の "extra_tag" 下に学習用のタイムスタンプ付きディレクトリを作成する
-    # 例: output/<EXP_GROUP_PATH>/<TAG>/<extra_tag>/train/<YYYYmmdd-HHMMSS>/
-    timestamp = datetime.datetime.now().strftime('%Y%m%d%H%M%S')
-    train_root = output_dir / 'train' / timestamp
-    ckpt_dir = train_root / 'ckpt'
     # output_dir（extra_tag ディレクトリ）は残すが、実際の学習出力は train_root に保存する
     output_dir.mkdir(parents=True, exist_ok=True)
-    train_root.mkdir(parents=True, exist_ok=True)
-    ckpt_dir.mkdir(parents=True, exist_ok=True)
 
-    # ログファイルはタイムスタンプ付きの train_root 下に置く
+    # resume_timestamp が指定されていれば既存の train/<timestamp> ディレクトリを使う
+    if args.resume_timestamp is not None:
+        timestamp = args.resume_timestamp
+        train_root = output_dir / 'train' / timestamp
+        ckpt_dir = train_root / 'ckpt'
+        if not train_root.exists():
+            raise RuntimeError(f'Resume timestamp directory not found: {train_root}')
+    else:
+        # 新規にタイムスタンプ付きディレクトリを作成
+        timestamp = datetime.datetime.now().strftime('%Y%m%d%H%M%S')
+        train_root = output_dir / 'train' / timestamp
+        ckpt_dir = train_root / 'ckpt'
+        train_root.mkdir(parents=True, exist_ok=True)
+        ckpt_dir.mkdir(parents=True, exist_ok=True)
+
+    # ログファイルは train_root 下に置く
     log_file = train_root / ('train_%s.log' % timestamp)
     logger = common_utils.create_logger(log_file, rank=cfg.LOCAL_RANK)
 
@@ -121,8 +131,8 @@ def main():
     for key, val in vars(args).items():
         logger.info('{:16} {}'.format(key, val))
     log_config_to_file(cfg, logger=logger)
-    if cfg.LOCAL_RANK == 0:
-        # 設定ファイルのコピーも train_root に保存する
+    if cfg.LOCAL_RANK == 0 and args.resume_timestamp is None:
+        # 新規開始時のみ設定ファイルをコピーする（再開時は既存ディレクトリをそのまま使用）
         os.system('cp %s %s' % (args.cfg_file, train_root))
 
     tb_log = SummaryWriter(log_dir=str(train_root / 'tensorboard')) if cfg.LOCAL_RANK == 0 else None
