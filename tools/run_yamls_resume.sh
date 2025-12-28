@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# usage: ./run_yamls_resume.sh cfg1.yaml cfg2.yaml ...
+# Runs training for each given cfg file using fixed params.
+# If training for a cfg crashes, the script will try to locate the last
+# created train run directory (where the config file was copied by train.py)
+# and resume using --resume_timestamp.
+
+if [ "$#" -lt 1 ]; then
+  echo "Usage: $0 <cfg1.yaml> [<cfg2.yaml> ...]"
+  exit 1
+fi
+
+BASE_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "$BASE_DIR"
+
+DEFAULT_BATCH=16
+DEFAULT_WORKERS=1
+DEFAULT_EPOCHS=80 #100
+MAX_RESUME_ATTEMPTS=3
+SLEEP_BETWEEN_ATTEMPTS=5
+
+for cfg in "$@"; do
+  echo "========================"
+  echo "Running training with: $cfg"
+  if [ ! -f "$cfg" ]; then
+    echo "ERROR: config file not found: $cfg" >&2
+    exit 2
+  fi
+
+  CMD=(python train.py --cfg_file "$cfg" --batch_size $DEFAULT_BATCH --workers $DEFAULT_WORKERS --epochs $DEFAULT_EPOCHS)
+  echo "Command: ${CMD[*]}"
+
+  attempt=1
+  while true; do
+    if "${CMD[@]}"; then
+      echo "Finished (clean) : $cfg"
+      break
+    else
+      echo "Training process exited with error for $cfg (attempt $attempt)"
+
+      if [ $attempt -ge $MAX_RESUME_ATTEMPTS ]; then
+        echo "Reached max resume attempts ($MAX_RESUME_ATTEMPTS). Skipping to next cfg."
+        break
+      fi
+
+      echo "Attempting to find last train run directory for this config to resume..."
+      cfg_basename=$(basename "$cfg")
+
+      # find files named exactly as the config basename under output/ and choose the latest
+      resume_info=$(find output -type f -name "$cfg_basename" -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 || true)
+      if [ -z "$resume_info" ]; then
+        echo "Could not find previous train directory containing $cfg_basename under output/." >&2
+        echo "Cannot resume automatically. Exiting attempts for this config."
+        break
+      fi
+
+      resume_file=$(echo "$resume_info" | awk '{ $1 = ""; sub(/^ +/, ""); print }')
+      train_root=$(dirname "$resume_file")
+      timestamp=$(basename "$train_root")
+
+      if [ -z "$timestamp" ]; then
+        echo "Failed to determine resume timestamp from $resume_file" >&2
+        break
+      fi
+
+      echo "Found train root: $train_root. Resuming with timestamp: $timestamp"
+
+      # build resume command
+      RES_CMD=(python train.py --cfg_file "$cfg" --batch_size $DEFAULT_BATCH --workers $DEFAULT_WORKERS --epochs $DEFAULT_EPOCHS --resume_timestamp "$timestamp")
+      echo "Resume Command: ${RES_CMD[*]}"
+
+      if "${RES_CMD[@]}"; then
+        echo "Resumed and finished successfully for $cfg"
+        break
+      else
+        echo "Resume attempt $attempt failed for $cfg. Retrying after sleep..."
+        attempt=$((attempt + 1))
+        sleep $SLEEP_BETWEEN_ATTEMPTS
+      fi
+    fi
+  done
+
+done
+
+echo "All runs completed."

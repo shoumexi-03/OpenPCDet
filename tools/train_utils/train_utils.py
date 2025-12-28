@@ -55,6 +55,31 @@ def train_one_epoch(model, optimizer, train_loader, model_func, lr_scheduler, ac
         with torch.cuda.amp.autocast(enabled=use_amp):
             loss, tb_dict, disp_dict = model_func(model, batch)
 
+        # preserve small metadata then remove large input tensors from batch to free GPU memory
+        try:
+            batch_size_local = batch.get('batch_size', None)
+        except Exception:
+            batch_size_local = None
+        try:
+            large_substr = ('voxel_features', 'voxel_coords', 'points', 'voxels', 'images', 'calib')
+            keys_to_del = [k for k in list(batch.keys()) if any(s in k for s in large_substr)]
+            for k in keys_to_del:
+                try:
+                    del batch[k]
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
+        # Periodically log GPU memory usage snapshot (before backward)
+        try:
+            if rank == 0 and logger is not None and logger_iter_interval is not None and accumulated_iter % logger_iter_interval == 0:
+                # GPU メモリログはデバッグ用に一時追加していたため通常は抑制する
+                # logger.info(f"[GPU MEM before backward] allocated={torch.cuda.memory_allocated()}, reserved={torch.cuda.memory_reserved()}, max_allocated={torch.cuda.max_memory_allocated()}")
+                pass
+        except Exception:
+            pass
+
         scaler.scale(loss).backward()
         scaler.unscale_(optimizer)
         # クリップと同時にノルムを取得し、必要なら出力（デバッグ用）
@@ -88,12 +113,12 @@ def train_one_epoch(model, optimizer, train_loader, model_func, lr_scheduler, ac
             forward_time.update(avg_forward_time)
             batch_time.update(avg_batch_time)
             losses_m.update(loss.item() , batch_size)
-            
+
             disp_dict.update({
                 'loss': loss.item(), 'lr': cur_lr, 'd_time': f'{data_time.val:.2f}({data_time.avg:.2f})',
                 'f_time': f'{forward_time.val:.2f}({forward_time.avg:.2f})', 'b_time': f'{batch_time.val:.2f}({batch_time.avg:.2f})'
             })
-            
+
             if use_logger_to_record:
                 if accumulated_iter % logger_iter_interval == 0 or cur_it == start_it or cur_it + 1 == total_it_each_epoch:
                     trained_time_past_all = tbar.format_dict['elapsed']
@@ -149,6 +174,22 @@ def train_one_epoch(model, optimizer, train_loader, model_func, lr_scheduler, ac
                 )
                 logger.info(f'Save latest model to {ckpt_name}')
                 ckpt_save_cnt += 1
+
+            # --- free large intermediates after logging ---
+            try:
+                del batch
+            except Exception:
+                pass
+            try:
+                del loss, tb_dict, disp_dict
+            except Exception:
+                pass
+            try:
+                if accumulated_iter % 10 == 0:
+                    torch.cuda.empty_cache()
+            except Exception:
+                pass
+            # ---------------------------------------------------------
 
                 
     if rank == 0:

@@ -119,7 +119,20 @@ class VoxelBackBone8x_Upto1_Multi_Downsampling(nn.Module):
 
         x = self.conv_input(input_sp_tensor)
 
+        # debug: log active voxel count to help identify memory blow-up
+        try:
+            n_in_voxels = x.features.shape[0]
+            # print(f"[BACKBONE input_index={self.model_cfg.INPUT_INDEX}] conv_input voxels: {n_in_voxels}")
+        except Exception:
+            pass
+
         x_conv1 = self.conv1(x)
+
+        try:
+            n_out_voxels = x_conv1.features.shape[0]
+            # print(f"[BACKBONE input_index={self.model_cfg.INPUT_INDEX}] after conv1 voxels: {n_out_voxels}")
+        except Exception:
+            pass
 
         # print(f'Type of x_conv1: {type(x_conv1)}')
         # print(f'x_conv1.shape: {x_conv1.spatial_shape}')
