@@ -15,11 +15,16 @@ fi
 BASE_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$BASE_DIR"
 
-DEFAULT_BATCH=16
+DEFAULT_BATCH=8 #16
 DEFAULT_WORKERS=1
 DEFAULT_EPOCHS=80 #100
+DEFAULT_SEED=1
+# Ensure Python's hash seed is set before launching python processes.
+# If the user already exported PYTHONHASHSEED externally, keep it; otherwise set to DEFAULT_SEED.
+export PYTHONHASHSEED=${PYTHONHASHSEED:-$DEFAULT_SEED}
+
 MAX_RESUME_ATTEMPTS=3
-SLEEP_BETWEEN_ATTEMPTS=5
+SLEEP_BETWEEN_ATTEMPTS=60
 
 for cfg in "$@"; do
   echo "========================"
@@ -29,8 +34,8 @@ for cfg in "$@"; do
     exit 2
   fi
 
-  CMD=(python train.py --cfg_file "$cfg" --batch_size $DEFAULT_BATCH --workers $DEFAULT_WORKERS --epochs $DEFAULT_EPOCHS)
-  echo "Command: ${CMD[*]}"
+  CMD=(python train.py --cfg_file "$cfg" --batch_size $DEFAULT_BATCH --workers $DEFAULT_WORKERS --epochs $DEFAULT_EPOCHS --fix_random_seed --seed $DEFAULT_SEED)
+  echo "Command: ${CMD[*]} (seed=$DEFAULT_SEED)"
 
   attempt=1
   while true; do
@@ -47,18 +52,38 @@ for cfg in "$@"; do
 
       echo "Attempting to find last train run directory for this config to resume..."
       cfg_basename=$(basename "$cfg")
+      cfg_no_ext="${cfg_basename%.*}"
 
-      # find files named exactly as the config basename under output/ and choose the latest
-      resume_info=$(find output -type f -name "$cfg_basename" -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 || true)
+      # find files named as the config basename without extension under project root output/ and choose the latest
+      resume_info=$(find "/home/nogu/OpenPCDet/output" -type d -name "$cfg_no_ext" -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 || true)
       if [ -z "$resume_info" ]; then
-        echo "Could not find previous train directory containing $cfg_basename under output/." >&2
+        echo "Could not find previous train directory containing $cfg_no_ext under /home/nogu/OpenPCDet/output/." >&2
         echo "Cannot resume automatically. Exiting attempts for this config."
         break
       fi
 
       resume_file=$(echo "$resume_info" | awk '{ $1 = ""; sub(/^ +/, ""); print }')
-      train_root=$(dirname "$resume_file")
-      timestamp=$(basename "$train_root")
+      # resume_file here is the found directory (matching model name)
+      found_dir="$resume_file"
+
+      # Prefer timestamp from found_dir/default/train/<latest_dir>
+      train_candidates_dir="$found_dir/default/train"
+      if [ -d "$train_candidates_dir" ]; then
+        latest_subdir=$(find "$train_candidates_dir" -maxdepth 1 -mindepth 1 -type d -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 || true)
+        if [ -n "$latest_subdir" ]; then
+          latest_subdir_path=$(echo "$latest_subdir" | awk '{ $1 = ""; sub(/^ +/, ""); print }')
+          timestamp=$(basename "$latest_subdir_path")
+          train_root="$train_candidates_dir/$timestamp"
+        else
+          echo "No run subdirectories found under $train_candidates_dir; falling back to parent directory name." >&2
+          train_root="$found_dir"
+          timestamp=$(basename "$train_root")
+        fi
+      else
+        # Fallback: use the parent directory of the found path as before
+        train_root=$(dirname "$resume_file")
+        timestamp=$(basename "$train_root")
+      fi
 
       if [ -z "$timestamp" ]; then
         echo "Failed to determine resume timestamp from $resume_file" >&2
@@ -68,8 +93,8 @@ for cfg in "$@"; do
       echo "Found train root: $train_root. Resuming with timestamp: $timestamp"
 
       # build resume command
-      RES_CMD=(python train.py --cfg_file "$cfg" --batch_size $DEFAULT_BATCH --workers $DEFAULT_WORKERS --epochs $DEFAULT_EPOCHS --resume_timestamp "$timestamp")
-      echo "Resume Command: ${RES_CMD[*]}"
+      RES_CMD=(python train.py --cfg_file "$cfg" --batch_size $DEFAULT_BATCH --workers $DEFAULT_WORKERS --epochs $DEFAULT_EPOCHS --fix_random_seed --seed $DEFAULT_SEED --resume_timestamp "$timestamp")
+      echo "Resume Command: ${RES_CMD[*]} (seed=$DEFAULT_SEED)"
 
       if "${RES_CMD[@]}"; then
         echo "Resumed and finished successfully for $cfg"
