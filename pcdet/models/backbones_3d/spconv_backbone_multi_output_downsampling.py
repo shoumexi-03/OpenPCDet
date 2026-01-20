@@ -134,6 +134,9 @@ class VoxelBackBone8x_Upto1_Multi_Downsampling(nn.Module):
         except Exception:
             pass
 
+        # print(f'x_conv1.indices:\n{x_conv1.indices}')
+        # print(f'x_conv1.indices.shape: {x_conv1.indices.shape}')
+
         # print(f'Type of x_conv1: {type(x_conv1)}')
         # print(f'x_conv1.shape: {x_conv1.spatial_shape}')
         # print(f'x_conv1.batch_size: {x_conv1.batch_size}')

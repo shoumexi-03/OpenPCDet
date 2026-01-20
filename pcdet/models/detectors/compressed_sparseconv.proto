@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package pcdet.detectors;
+
+message CompressedSparseConvTensor {
+  string precision = 1;
+  bytes features_int8 = 2;
+  repeated int32 features_shape = 3;
+  float scale = 4;
+  bytes features_f16 = 5;
+  bytes features_f32 = 6;
+  bytes indices = 7;
+  repeated int32 spatial_shape = 8;
+  int32 batch_size = 9;
+}

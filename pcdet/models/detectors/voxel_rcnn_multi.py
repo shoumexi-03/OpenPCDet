@@ -22,97 +22,141 @@ class VoxelRCNN_Multi(Detector3DTemplate):
         self.module_list = self.build_networks()
 
     def forward(self, batch_dict):
-        # print("VoxelRCNN_Multi")
-        # print(batch_dict)
-        # print("points_1", batch_dict["points_1"].shape)
-        # print("points_2", batch_dict["points_2"].shape)
-        for cur_module in self.module_list:
-            # print(cur_module.model_cfg.NAME)
+        for i, cur_module in enumerate(self.module_list):
             batch_dict = cur_module(batch_dict)
-            # print("points_1", batch_dict["points_1"].shape)
-            # print("points_2", batch_dict["points_2"].shape)
 
+        # # 最初の4つのモジュールを実行（エッジ処理の分割点までを模擬）
         # for i, cur_module in enumerate(self.module_list):
         #     if i < 4:
         #         batch_dict = cur_module(batch_dict)
         #     else:
         #         break
 
-        # send_data = batch_dict["x_conv1_points_1"]
-        # # send_data = batch_dict["x_conv1_points_2"]
-        # # 複数のシリアライズ手法を試す
-        # # Pickle
-        # print("Pickle")
-        # start_pickle = time.perf_counter()
-        # pickle_data = pickle.dumps(send_data, protocol=pickle.HIGHEST_PROTOCOL)
-        # zlib_pickle_data = zlib.compress(pickle_data)
-        # end_pickle = time.perf_counter()
-        # print(f"serialize time: {end_pickle - start_pickle}")
-        # print(f"size: {len(pickle_data)}")
-        # print(f"zlib size: {len(zlib_pickle_data)}")
-        # start_pickle = time.perf_counter()
-        # # received_data = pickle.loads(pickle_data)
-        # received_data = pickle.loads(zlib.decompress(zlib_pickle_data))
-        # end_pickle = time.perf_counter()
-        # print(f"deserialize time: {end_pickle - start_pickle}")
-
-        # # Protocol Buffers
-        # print("Protocol Buffers")
-        # start_pb = time.perf_counter()
-        # pb_data = SparseConvTensorProto(
-        #     features=send_data.features.cpu().numpy().astype(np.float32).tobytes(),
-        #     indices=send_data.indices.cpu().numpy().astype(np.int32).tobytes(),
-        #     shape=np.array(send_data.spatial_shape).astype(np.int32).tolist(),
-        #     batch_size=send_data.batch_size
-        # ).SerializeToString()
-        # zlib_pb_data = zlib.compress(pb_data)
-        # end_pb = time.perf_counter()
-        # print(f"serialize time: {end_pb - start_pb}")
-        # print(f"size: {len(pb_data)}")
-        # print(f"zlib size: {len(zlib_pb_data)}")
-        # start_pb = time.perf_counter()
-        # received_data = SparseConvTensorProto()
-        # # received_data.ParseFromString(pb_data)
-        # received_data.ParseFromString(zlib.decompress(zlib_pb_data))
-        # features = np.frombuffer(received_data.features, dtype=np.float32).reshape(-1, 4) # featuresのtype
-        # indices = torch.tensor(np.frombuffer(received_data.indices, dtype=np.int32).reshape(-1, 4))
-        # spatial_shape = np.array(received_data.shape, dtype=np.int32)
-        # batch_size = received_data.batch_size
-        # x_conv1_points = spconv.SparseConvTensor(features, indices, spatial_shape, batch_size)
-        # end_pb = time.perf_counter()
-        # print(f"deserialize time: {end_pb - start_pb}")
-
-        # # MessagePack
-        # print("MessagePack")
-        # start_msgpack = time.perf_counter()
-        # msgpack_data = msgpack.packb({
-        #     "features": send_data.features.cpu().numpy().astype(np.float32).tobytes(),
-        #     "indices": send_data.indices.cpu().numpy().astype(np.int32).tobytes(),
-        #     "shape": np.array(send_data.spatial_shape).astype(np.int32).tolist(),
-        #     "batch_size": send_data.batch_size
-        # }, use_bin_type=True)
-        # zlib_msgpack_data = zlib.compress(msgpack_data)
-        # end_msgpack = time.perf_counter()
-        # print(f"serialize time: {end_msgpack - start_msgpack}")
-        # print(f"size: {len(msgpack_data)}")
-        # print(f"zlib size: {len(zlib_msgpack_data)}")
-        # start_msgpack = time.perf_counter()
-        # # received_data = msgpack.unpackb(msgpack_data, raw=False)
-        # received_data = msgpack.unpackb(zlib.decompress(zlib_msgpack_data), raw=False)
-        # features = np.frombuffer(received_data["features"], dtype=np.float32).reshape(-1, 4)
-        # indices = torch.tensor(np.frombuffer(received_data["indices"], dtype=np.int32).reshape(-1, 4))
-        # spatial_shape = np.array(received_data["shape"], dtype=np.int32)
-        # batch_size = received_data["batch_size"]
-        # x_conv1_points = spconv.SparseConvTensor(features, indices, spatial_shape, batch_size)
-        # end_msgpack = time.perf_counter()
-        # print(f"deseriarize time: {end_msgpack - start_msgpack}")
-
-        # for i, cur_module in enumerate(self.module_list):
-        #     if i >= 4:
+        # # 送信可能なキーをすべて集める（複数エッジ対応）
+        # present_keys = [k for k in key_candidates if k in batch_dict]
+        # if not present_keys:
+        #     # 送信するデータがなければ通常のパイプラインを継続
+        #     for cur_module in self.module_list[4:]:
         #         batch_dict = cur_module(batch_dict)
-        #     else:
-        #         continue
+        # else:
+        #     # 各エッジ（キー）ごとにシリアライズ→模擬送信→受信復元を行う
+        #     per_edge_info = {}
+        #     reconstructed_map = {}
 
+        #     for key in present_keys:
+        #         send_data = batch_dict[key]
+
+        #         print(f'x_conv1.features:\n{send_data.features}')
+        #         print(f'x_conv1.features.shape: {send_data.features.shape}')
+
+        #         # シリアライズ計測
+        #         send_prepare_start_time = time.perf_counter()
+        #         pb_data = SparseConvTensorProto(
+        #             features=send_data.features.cpu().numpy().astype(np.float32).tobytes(),
+        #             indices=send_data.indices.cpu().numpy().astype(np.int32).tobytes(),
+        #             shape=np.array(send_data.spatial_shape).astype(np.int32).tolist(),
+        #             batch_size=int(send_data.batch_size)
+        #         ).SerializeToString()
+        #         send_prepare_end_time = time.perf_counter()
+
+        #         # データサイズ・チャンク数
+        #         data_size = len(pb_data)
+        #         total_chunks = (data_size + chunk_size - 1) // chunk_size
+
+        #         # 送信データ内訳（features / indices / その他）を計算
+        #         features_bytes = 0
+        #         indices_bytes = 0
+        #         other_bytes = 0
+        #         try:
+        #             try:
+        #                 feat_bytes = send_data.features.cpu().numpy().astype(np.float32).tobytes()
+        #                 features_bytes = len(feat_bytes)
+        #             except Exception:
+        #                 features_bytes = 0
+        #             try:
+        #                 idx_bytes = send_data.indices.cpu().numpy().astype(np.int32).tobytes()
+        #                 indices_bytes = len(idx_bytes)
+        #             except Exception:
+        #                 indices_bytes = 0
+        #             other_bytes = max(0, data_size - (features_bytes + indices_bytes))
+        #         except Exception:
+        #             features_bytes = 0
+        #             indices_bytes = 0
+        #             other_bytes = data_size
+
+        #         # 送信（模擬）計測
+        #         send_start_time = time.perf_counter()
+        #         for chunk_index in range(total_chunks):
+        #             start = chunk_index * chunk_size
+        #             end = (chunk_index + 1) * chunk_size
+        #             _chunk = pb_data[start:end]
+        #         send_end_time = time.perf_counter()
+
+        #         # サーバ側受信・復元（模擬）計測
+        #         server_receive_start_time = time.perf_counter()
+        #         received_proto = SparseConvTensorProto()
+        #         received_proto.ParseFromString(pb_data)  # zlibなしで直接パース
+
+        #         # 復元
+        #         feat_cols = int(send_data.features.shape[1]) if hasattr(send_data, 'features') else -1
+        #         idx_cols = int(send_data.indices.shape[1]) if hasattr(send_data, 'indices') else 4
+
+        #         features_np = np.frombuffer(received_proto.features, dtype=np.float32)
+        #         if feat_cols > 0:
+        #             features_np = features_np.reshape(-1, feat_cols)
+        #         indices_np = np.frombuffer(received_proto.indices, dtype=np.int32).reshape(-1, idx_cols)
+        #         spatial_shape = np.array(received_proto.shape, dtype=np.int32)
+        #         batch_size = int(received_proto.batch_size)
+
+        #         feat_device = send_data.features.device if hasattr(send_data.features, 'device') else torch.device('cpu')
+        #         idx_device = send_data.indices.device if hasattr(send_data.indices, 'device') else torch.device('cpu')
+
+        #         features_t = torch.tensor(features_np, device=feat_device)
+        #         indices_t = torch.tensor(indices_np, device=idx_device)
+        #         reconstructed = spconv.SparseConvTensor(features_t, indices_t, spatial_shape, batch_size)
+
+        #         server_deserialize_end_time = time.perf_counter()
+
+        #         # 結果保存
+        #         reconstructed_map[key] = reconstructed
+        #         per_edge_info[key] = {
+        #             'data_size': data_size,
+        #             'chunks': total_chunks,
+        #             'features_bytes': features_bytes,
+        #             'indices_bytes': indices_bytes,
+        #             'other_bytes': other_bytes,
+        #             'serialize_time_ms': (send_prepare_end_time - send_prepare_start_time) * 1000.0,
+        #             'send_time_ms': (send_end_time - send_start_time) * 1000.0,
+        #             'server_receive_delay_ms': (server_receive_start_time - send_end_time) * 1000.0,
+        #             'deserialize_time_ms': (server_deserialize_end_time - server_receive_start_time) * 1000.0
+        #         }
+
+        #     # batch_dict を復元テンソルで上書き（送信されたデータのみで構成）
+        #     new_batch = {}
+        #     for k, v in reconstructed_map.items():
+        #         new_batch[k] = v
+        #     new_batch['batch_size'] = 1
+        #     batch_dict = new_batch
+
+        #     # 残りのモジュールを（サーバ側として）実行
+        #     for cur_module in self.module_list[4:]:
+        #         batch_dict = cur_module(batch_dict)
+
+        #     # 日本語で各エッジ情報を出力
+        #     for idx, key in enumerate(present_keys):
+        #         info = per_edge_info[key]
+        #         print(f"[模擬転送][エッジ {idx}] キー: {key}")
+        #         print("  データサイズ（バイト）:", info['data_size'])
+        #         print("  チャンク数:", info['chunks'])
+        #         print("  features バイト数:", info.get('features_bytes', 0))
+        #         print("  indices バイト数:", info.get('indices_bytes', 0))
+        #         print("  その他バイト数:", info.get('other_bytes', 0))
+        #         print(f"  シリアライズ時間: {info['serialize_time_ms']:.3f} ms")
+        #         print(f"  送信時間（模擬）: {info['send_time_ms']:.3f} ms")
+        #         print(f"  サーバ受信開始までの遅延: {info['server_receive_delay_ms']:.3f} ms")
+        #         print(f"  デシリアライズ時間: {info['deserialize_time_ms']:.3f} ms")
+
+        # 通常の終了処理
         if self.training:
             loss, tb_dict, disp_dict = self.get_training_loss()
 
@@ -123,7 +167,6 @@ class VoxelRCNN_Multi(Detector3DTemplate):
         else:
             pred_dicts, recall_dicts = self.post_processing(batch_dict)
             return pred_dicts, recall_dicts
-            # return ([], {})
 
     def get_training_loss(self):
         disp_dict = {}

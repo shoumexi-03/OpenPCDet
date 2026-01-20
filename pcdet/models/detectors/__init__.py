@@ -30,6 +30,7 @@ from .voxel_rcnn_multi_int8 import VoxelRCNN_Multi_Int8
 from .voxel_rcnn_multi_downsampling import VoxelRCNN_Multi_Downsampling
 from .voxel_rcnn_multi_autoencoder import VoxelRCNN_Multi_AutoEncoder
 from .voxel_rcnn_multi_three_compression import VoxelRCNN_Multi_Three_Compression
+from .voxel_rcnn_multi_encoder_quantization import VoxelRCNN_Multi_Encoder_Quantization
 
 __all__ = {
     'Detector3DTemplate': Detector3DTemplate,
@@ -57,6 +58,7 @@ __all__ = {
     'VoxelRCNN_Multi_Downsampling': VoxelRCNN_Multi_Downsampling,
     'VoxelRCNN_Multi_AutoEncoder': VoxelRCNN_Multi_AutoEncoder,
     'VoxelRCNN_Multi_Three_Compression': VoxelRCNN_Multi_Three_Compression,
+    'VoxelRCNN_Multi_Encoder_Quantization': VoxelRCNN_Multi_Encoder_Quantization,
     'CenterPoint': CenterPoint,
     'PillarNet': PillarNet,
     'PVRCNNPlusPlus': PVRCNNPlusPlus,
