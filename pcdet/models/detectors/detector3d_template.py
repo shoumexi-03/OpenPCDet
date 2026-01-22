@@ -108,15 +108,32 @@ class Detector3DTemplate(nn.Module):
         if self.model_cfg.get('BACKBONE_3D', None) is None:
             return None, model_info_dict
 
+        # Support both single-input (scalar) and multi-input (dict) model_info formats.
+        if isinstance(model_info_dict['num_point_features'], dict):
+            input_channels = model_info_dict['num_point_features'].get('integration', model_info_dict['num_point_features'])
+        else:
+            input_channels = model_info_dict['num_point_features']
+
+        if isinstance(model_info_dict['grid_size'], dict):
+            grid_size = model_info_dict['grid_size'].get('integration', model_info_dict['grid_size'])
+        else:
+            grid_size = model_info_dict['grid_size']
+
         backbone_3d_module = backbones_3d.__all__[self.model_cfg.BACKBONE_3D.NAME](
             model_cfg=self.model_cfg.BACKBONE_3D,
-            input_channels=model_info_dict['num_point_features'],
-            grid_size=model_info_dict['grid_size'],
+            input_channels=input_channels,
+            grid_size=grid_size,
             voxel_size=model_info_dict['voxel_size'],
             point_cloud_range=model_info_dict['point_cloud_range']
         )
         model_info_dict['module_list'].append(backbone_3d_module)
-        model_info_dict['num_point_features'] = backbone_3d_module.num_point_features
+
+        # Update num_point_features: write into 'integration' key if dict, otherwise replace scalar
+        if isinstance(model_info_dict['num_point_features'], dict):
+            model_info_dict['num_point_features']['integration'] = backbone_3d_module.num_point_features
+        else:
+            model_info_dict['num_point_features'] = backbone_3d_module.num_point_features
+
         model_info_dict['backbone_channels'] = backbone_3d_module.backbone_channels \
             if hasattr(backbone_3d_module, 'backbone_channels') else None
         return backbone_3d_module, model_info_dict
@@ -289,11 +306,23 @@ class Detector3DTemplate(nn.Module):
     def build_roi_head(self, model_info_dict):
         if self.model_cfg.get('ROI_HEAD', None) is None:
             return None, model_info_dict
+
+        # Support both dict (multi-input) and scalar num_point_features
+        if isinstance(model_info_dict['num_point_features'], dict):
+            roi_input_channels = model_info_dict['num_point_features'].get('integration', None)
+            if roi_input_channels is None:
+                # fallback to any available value
+                roi_input_channels = list(model_info_dict['num_point_features'].values())[0]
+        else:
+            roi_input_channels = model_info_dict['num_point_features']
+
+        point_cloud_range_integration = model_info_dict['point_cloud_range']['integration'] if isinstance(model_info_dict.get('point_cloud_range', None), dict) else model_info_dict.get('point_cloud_range', model_info_dict.get('point_cloud_range'))
+
         point_head_module = roi_heads.__all__[self.model_cfg.ROI_HEAD.NAME](
             model_cfg=self.model_cfg.ROI_HEAD,
-            input_channels=model_info_dict['num_point_features']['integration'],
+            input_channels=roi_input_channels,
             backbone_channels= model_info_dict.get('backbone_channels', None),
-            point_cloud_range=model_info_dict['point_cloud_range']['integration'],
+            point_cloud_range=point_cloud_range_integration,
             voxel_size=model_info_dict['voxel_size'],
             num_class=self.num_class if not self.model_cfg.ROI_HEAD.CLASS_AGNOSTIC else 1,
         )
