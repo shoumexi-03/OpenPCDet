@@ -21,6 +21,7 @@ OPEN3D_FLAG = True
 import numpy as np
 import torch
 import os
+import csv
 
 from pcdet.config import cfg, cfg_from_yaml_file
 from pcdet.datasets import DatasetTemplate
@@ -118,17 +119,41 @@ def main():
 
     # demo_dataset = demo_dataset_1 + demo_dataset_2
 
-    start_time = time.time()
     model = build_network(model_cfg=cfg.MODEL, num_class=len(cfg.CLASS_NAMES), dataset=demo_dataset)
     model.load_params_from_file(filename=args.ckpt, logger=logger, to_cpu=True)
     model.cuda()
     model.eval()
 
-    # Initialize metrics
+    # 集計用メトリクス初期化
     total_true_positives = 0
     total_false_positives = 0
     total_false_negatives = 0
     total_true_negatives = 0
+
+    # 出力先ディレクトリを作成
+    output_dir = Path('/home/nogu/OpenPCDet/output/data_size')
+    output_dir.mkdir(parents=True, exist_ok=True)
+    cfg_basename = Path(args.cfg_file).stem
+    # data_size_csv = output_dir / f"{cfg_basename}.csv"
+    # key ごとに別ファイルを作る（suffix は _points1 / _points2）
+    data_size_csv_p1 = output_dir / f"{cfg_basename}_points1.csv"
+    data_size_csv_p2 = output_dir / f"{cfg_basename}_points2.csv"
+
+    header = ["scene_index", "data_size", "chunks", "features_bytes", "indices_bytes", "other_bytes"]
+    if not data_size_csv_p1.exists():
+        try:
+            with open(data_size_csv_p1, mode='w', newline='') as f:
+                writer = csv.writer(f)
+                writer.writerow(header)
+        except Exception:
+            pass
+    if not data_size_csv_p2.exists():
+        try:
+            with open(data_size_csv_p2, mode='w', newline='') as f:
+                writer = csv.writer(f)
+                writer.writerow(header)
+        except Exception:
+            pass
 
     with torch.no_grad():
         for idx, data_dict in enumerate(demo_dataset):
@@ -136,6 +161,34 @@ def main():
             data_dict = demo_dataset.collate_batch([data_dict])
             load_data_to_gpu(data_dict)
             pred_dicts, _ = model.forward(data_dict)
+
+            # データサイズ情報をモデルから取得して CSV へ追記（if EDGE_MEASURE_DATA_SIZE）
+            try:
+                # detector インスタンスは model であり、そのクラスに _last_data_size_info が保存される
+                detector = model
+                if hasattr(detector, '_last_data_size_info') and detector._last_data_size_info is not None:
+                    per_edge_info = detector._last_data_size_info
+                    try:
+                        # key ごとに別ファイルへ追記
+                        for key, info in per_edge_info.items():
+                            row = [idx, info.get('data_size', 0), info.get('chunks', 0), info.get('features_bytes', 0), info.get('indices_bytes', 0), info.get('other_bytes', 0)]
+                            if 'points_1' in key or key.endswith('points_1'):
+                                with open(data_size_csv_p1, mode='a', newline='') as f:
+                                    writer = csv.writer(f)
+                                    writer.writerow(row)
+                            elif 'points_2' in key or key.endswith('points_2'):
+                                with open(data_size_csv_p2, mode='a', newline='') as f:
+                                    writer = csv.writer(f)
+                                    writer.writerow(row)
+                            else:
+                                # 不明な key は points1 側に書く（保険）
+                                with open(data_size_csv_p1, mode='a', newline='') as f:
+                                    writer = csv.writer(f)
+                                    writer.writerow(row)
+                    except Exception:
+                        pass
+            except Exception:
+                pass
 
             print("Inf in pred_boxes: ", np.any(np.isinf(pred_dicts[0]['pred_boxes'].cpu().numpy())))
             #print("Inf in pred_scores: ", np.any(np.isinf(pred_dicts[0]['pred_scores'].cpu().numpy())))
@@ -250,10 +303,10 @@ def main():
             #     ref_scores=selected_scores, ref_labels=selected_labels
             #     )
 
-            V.draw_scenes(
-                points_1=data_dict['points_1'][:, 1:], points_2=points_2_transformed[:, 1:], ref_boxes=selected_boxes,
-                ref_scores=selected_scores, ref_labels=selected_labels
-                )
+            # V.draw_scenes(
+            #     points_1=data_dict['points_1'][:, 1:], points_2=points_2_transformed[:, 1:], ref_boxes=selected_boxes,
+            #     ref_scores=selected_scores, ref_labels=selected_labels
+            #     )
 
             # V.draw_scenes(
             #     points=data_dict['points_1'][:, 1:], ref_boxes=selected_boxes,
@@ -273,7 +326,7 @@ def main():
 
 
 
-    end_time = time.time()
+    # 終了（時間計測結果は出力しない）
     print("---------------**************-------------------")
     # print(f"Accuracy: {accuracy}")
     # print(f"Precision: {precision}")

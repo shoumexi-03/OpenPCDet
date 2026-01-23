@@ -255,6 +255,10 @@ class VoxelBackBone8x_From2(nn.Module):
         # x_conv3 = batch_dict['x_conv3']
         # x_conv4 = batch_dict['x_conv4']
 
+        # チャンネルサイズの確認
+        # print(f'x_conv1.shape: {x_conv1.spatial_shape}')
+        # print(f'x_conv1.features.shape: {x_conv1.features.shape}')
+
         # x_conv1 = self.conv1(x)
         x_conv2 = self.conv2(x_conv1)
         x_conv3 = self.conv3(x_conv2)

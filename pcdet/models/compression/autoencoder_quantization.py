@@ -93,6 +93,7 @@ class Encoder_Quantization(nn.Module):
         target_keys = ["x_conv1_points_1", "x_conv1_points_2"]
         for key in target_keys:
             if key in batch_dict:
+                # print(f"Encoding and quantizing key: {key}")
                 sparse_tensor = batch_dict[key]
                 encodered_tensor = self.enc(sparse_tensor)
                 # エンコード結果を compression.py と同等に量子化して辞書に変換して上書きする

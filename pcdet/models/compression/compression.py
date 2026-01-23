@@ -199,9 +199,11 @@ class Decompression(nn.Module):
         target_keys = ["x_conv1_points_1", "x_conv1_points_2"]
         for key in target_keys:
             if key in batch_dict:
+                # print(f"Decompressing key: {key}")
                 val = batch_dict[key]
                 if isinstance(val, dict) and ('features_int8' in val or 'features_f16' in val or 'features_f32' in val):
                     batch_dict[key] = self._decompress_dict(val, device=device)
+                    # print(f"Decompressed key: {key}, features.shape: {batch_dict[key].features.shape}")
         return batch_dict
 
     def decompress_batch_dict(self, batch_dict, keys):

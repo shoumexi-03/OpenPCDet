@@ -21,8 +21,10 @@ class Decoder_Integration_Conv(nn.Module):
         except Exception:
             encoded_ch = None
 
-        C = self.num_point_features['points_1']
+        # C = self.num_point_features['points_1']
+        C = 16  # deviceとserverに分けるときに不整合が起きるため固定
         in_ch = 2 * (encoded_ch if encoded_ch is not None else C)
+        # print(f'Decoder_Integration_Conv: in_ch={in_ch}, out_ch={C}, encoded_ch={encoded_ch}')
 
         self.merge_conv = spconv.SubMConv3d(
             in_channels=in_ch,

@@ -92,10 +92,9 @@ def main():
     logger = common_utils.create_logger()
     logger.info('-----------------Quick Demo of OpenPCDet-------------------------')
 
-    # 評価結果を保存するCSVファイルを作成
-    with open(args.result_file, mode="w", newline="") as file:
-        writer = csv.writer(file)
-        writer.writerow(["シーン処理時間[ms]", "エッジ処理時間[ms]", "エッジモデル処理時間[ms]", "シリアライズ時間[ms]", "送信時間[ms]", "同期開始時刻"])
+    # 評価結果を保存するCSVファイルを作成（旧: args.result_file を使わない）
+    # note: 各デバイスごとの CSV は /home/nogu/OpenPCDet/output/time/<cfg_basename>_device_<points>.csv に作成します
+    # （ヘッダ作成は main 内で行います）
 
     demo_dataset = DemoDataset(
         dataset_cfg=cfg.DATA_CONFIG, class_names=cfg.CLASS_NAMES, training=False,
@@ -112,7 +111,24 @@ def main():
 
     with torch.no_grad():
         num_data = len(demo_dataset)
+        print(f"データ数：{num_data}")
         num_data_bytes = num_data.to_bytes(4, byteorder='big')
+
+        # 出力ディレクトリとファイル名を作成
+        output_dir = Path('/home/nogu/OpenPCDet/output/time')
+        output_dir.mkdir(parents=True, exist_ok=True)
+        cfg_basename = Path(args.cfg_file).stem
+        device_csv = output_dir / f"{cfg_basename}.csv"
+
+        # CSV ヘッダを書き込む（既存ファイルがなければ作成）
+        if not device_csv.exists():
+            try:
+                with open(device_csv, mode='w', newline='') as file:
+                    writer = csv.writer(file)
+                    writer.writerow(["シーン処理時間[ms]", "デバイス処理時間(処理開始->送信終了)[ms]", "エッジモデル処理時間[ms]", "シリアライズ時間[ms]", "送信時間[ms]", "同期開始時刻"])
+            except Exception:
+                pass
+
         # サーバーに接続
         client_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         #client_socket.connect(("192.168.5.143", 50001))
@@ -164,48 +180,72 @@ def main():
                 synchrone_start_time = time.time() # 同期開始時刻
                 edge_start_time = time.perf_counter() # 各シーンの推論開始時刻
 
-            # print("処理開始")
+            print("処理開始")
 
             # データを取得し、処理を行う
             data_dict = demo_dataset[idx, args.points]
             data_dict = demo_dataset.collate_batch([data_dict])
             load_data_to_gpu(data_dict)
             send_prepare_start_time, send_prepare_end_time, send_end_time, edge_end_time = model.forward(data_dict, client_socket)
-            
-            # 処理時間
-            edge_scene_elapsed_time = edge_end_time - edge_start_time # エッジのシーン処理時間(処理開始通知受信〜処理終了通知受信)
-            edge_run_elapsed_time = send_end_time - edge_start_time # エッジの処理時間(処理開始通知受信〜中間出力送信終了)
-            edge_model_elapsed_time = send_prepare_start_time - edge_start_time # エッジモデル処理時間(処理開始通知受信〜シリアライズ開始)
-            serialize_elapsed_time = send_prepare_end_time - send_prepare_start_time # シリアライズ時間(エッジモデル処理終了〜中間出力送信開始)
-            send_elapsed_time = send_end_time - send_prepare_end_time # 送信時間(シリアライズ終了〜中間出力送信終了)
 
-            # 全部msに変換
-            edge_scene_elapsed_time = edge_scene_elapsed_time * 1000
-            edge_run_elapsed_time = edge_run_elapsed_time * 1000
-            edge_model_elapsed_time = edge_model_elapsed_time * 1000
-            serialize_elapsed_time = serialize_elapsed_time * 1000
-            send_elapsed_time = send_elapsed_time * 1000
+            # デバイス側タイミング計測（ms）。edge_end_time が None の可能性に備えて安全に処理。
+            try:
+                edge_scene_elapsed_time_ms = (edge_end_time - edge_start_time) * 1000.0 if (edge_end_time is not None and edge_start_time is not None) else None
+            except Exception:
+                edge_scene_elapsed_time_ms = None
+            try:
+                edge_run_elapsed_time_ms = (send_end_time - edge_start_time) * 1000.0 if (send_end_time is not None and edge_start_time is not None) else None
+            except Exception:
+                edge_run_elapsed_time_ms = None
+            try:
+                edge_model_elapsed_time_ms = (send_prepare_start_time - edge_start_time) * 1000.0 if (send_prepare_start_time is not None and edge_start_time is not None) else None
+            except Exception:
+                edge_model_elapsed_time_ms = None
+            try:
+                serialize_elapsed_time_ms = (send_prepare_end_time - send_prepare_start_time) * 1000.0 if (send_prepare_end_time is not None and send_prepare_start_time is not None) else None
+            except Exception:
+                serialize_elapsed_time_ms = None
+            try:
+                send_elapsed_time_ms = (send_end_time - send_prepare_end_time) * 1000.0 if (send_end_time is not None and send_prepare_end_time is not None) else None
+            except Exception:
+                send_elapsed_time_ms = None
 
-            # 結果をCSVファイルに保存
-            with open(args.result_file, mode="a", newline="") as file:
-                writer = csv.writer(file)
-                writer.writerow([
-                    edge_scene_elapsed_time, edge_run_elapsed_time, edge_model_elapsed_time, serialize_elapsed_time, send_elapsed_time, synchrone_start_time
-                ])
+            # ターミナル出力
+            # 機械可読ログは残す（デバイス処理時間: 処理開始→送信終了を追加）
+            print(f"[TIMING-DEVICE] scene_ms={edge_scene_elapsed_time_ms} device_process_ms={edge_run_elapsed_time_ms} model_before_serialize_ms={edge_model_elapsed_time_ms} serialize_ms={serialize_elapsed_time_ms} send_ms={send_elapsed_time_ms} sync_start_time={synchrone_start_time}")
+            # 日本語でわかりやすく出力
+            try:
+                print(f"デバイス: シーン処理時間: {edge_scene_elapsed_time_ms} ms")
+                print(f"デバイス: デバイス処理時間（処理開始→送信終了）: {edge_run_elapsed_time_ms} ms")
+                print(f"デバイス: モデル実行時間（シリアライズ前まで）: {edge_model_elapsed_time_ms} ms")
+                print(f"デバイス: シリアライズ時間: {serialize_elapsed_time_ms} ms")
+                print(f"デバイス: 送信時間: {send_elapsed_time_ms} ms")
+                print(f"デバイス: 同期開始時刻 (Unix epoch): {synchrone_start_time}")
+            except Exception:
+                pass
 
-            # print(f"シーン処理時間：{scene_elapsed_time}")
+            # CSV に追記（ヘッダは main() で作成済み）
+            try:
+                with open(device_csv, mode="a", newline="") as file:
+                    writer = csv.writer(file)
+                    writer.writerow([
+                        edge_scene_elapsed_time_ms, edge_run_elapsed_time_ms, edge_model_elapsed_time_ms, serialize_elapsed_time_ms, send_elapsed_time_ms, synchrone_start_time
+                    ])
+            except Exception:
+                pass
+
+             # print(f"シーン処理時間：{scene_elapsed_time}")
             # シーン処理時間をmsで表示
-            print(f"シーン処理時間：{edge_scene_elapsed_time} [ms]")
+            # print(f"シーン処理時間：{edge_scene_elapsed_time} [ms]")
 
             # 0.1秒待機(サーバの準備時間を考慮)
             # time.sleep(1)
-    
     #ソケットを終了
     # client_socket.close()
-    
+
     all_end_time = time.perf_counter()
     elapsed_time = all_end_time - all_start_time
-    
+
     print(f"処理時間：{elapsed_time}")
     logger.info('Demo done.')
 
