@@ -6,11 +6,16 @@ import torch
 import torchvision
 from ...utils import box_utils, common_utils
 
+# optional tensorview import used by some voxel generators
 tv = None
 try:
     import cumm.tensorview as tv
-except:
-    pass
+except Exception:
+    tv = None
+
+# グローバル設定: mask の際に常に 'integration' の point_cloud_range を使うかどうか
+# True のときは mask に 'integration' を使い、False のときは 'points_1'/'points_2' の対応する key を使います
+USE_INTEGRATION_RANGE_FOR_MASK = False
 
 
 class VoxelGeneratorWrapper():
@@ -87,7 +92,19 @@ class DataProcessor(object):
 
         for key in ['points_1', 'points_2']:  # 複数点群を処理
             if data_dict.get(key, None) is not None:
-                mask = common_utils.mask_points_by_range(data_dict[key], self.point_cloud_range[key])
+                # マスクで利用する point_cloud_range のキーをグローバルフラグで制御
+                if USE_INTEGRATION_RANGE_FOR_MASK:
+                    range_key = 'integration'
+                else:
+                    range_key = key
+
+                # self.point_cloud_range は dict の場合と単一配列の場合があるため安全に取り出す
+                if isinstance(self.point_cloud_range, dict):
+                    pc_range = self.point_cloud_range.get(range_key, next(iter(self.point_cloud_range.values())))
+                else:
+                    pc_range = self.point_cloud_range
+
+                mask = common_utils.mask_points_by_range(data_dict[key], pc_range)
                 data_dict[key] = data_dict[key][mask]
 
         if data_dict.get('gt_boxes', None) is not None and config.REMOVE_OUTSIDE_BOXES and self.training:

@@ -299,7 +299,7 @@ def main():
 
             # Visualize
             # V.draw_scenes(
-            #     points=points[:, 1:], ref_boxes=selected_boxes,
+            #     points=batch_dict['points_1'][:, 1:], ref_boxes=selected_boxes,
             #     ref_scores=selected_scores, ref_labels=selected_labels
             #     )
 

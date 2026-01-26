@@ -8,6 +8,7 @@ class VoxelRCNN(Detector3DTemplate):
 
     def forward(self, batch_dict):
         # print(batch_dict)
+
         for cur_module in self.module_list:
             batch_dict = cur_module(batch_dict)
 
