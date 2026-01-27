@@ -128,6 +128,7 @@ def process_file(file_path, dtype=np.float32, point_dim=4, zero_norm_thresh=1e-6
             'valid_ratio': 0.0,
             'file_size': file_size,
             'ok': False,
+            'sample_points': [],
         }
 
     # 読み込み（不完全な末尾があっても切り捨てる）
@@ -142,6 +143,7 @@ def process_file(file_path, dtype=np.float32, point_dim=4, zero_norm_thresh=1e-6
             'valid_ratio': 0.0,
             'file_size': file_size,
             'ok': False,
+            'sample_points': [],
         }
     if available_points < num_points:
         num_points = available_points
@@ -154,6 +156,14 @@ def process_file(file_path, dtype=np.float32, point_dim=4, zero_norm_thresh=1e-6
     valid_mask = finite_mask & (norm > zero_norm_thresh)
     valid_count = int(valid_mask.sum())
 
+    # 有効点から最大5点をサンプリングして返す
+    sample_points_list = []
+    if valid_count > 0:
+        valid_points = arr[valid_mask]
+        sample = valid_points[:5]
+        # list にして JSON 風に扱いやすくする
+        sample_points_list = [ [float(x) for x in p] for p in sample ]
+
     compacted_bytes = valid_count * point_dim * itemsize
     valid_ratio = (valid_count / num_points) if num_points > 0 else 0.0
 
@@ -165,6 +175,7 @@ def process_file(file_path, dtype=np.float32, point_dim=4, zero_norm_thresh=1e-6
         'valid_ratio': float(valid_ratio),
         'file_size': file_size,
         'ok': True,
+        'sample_points': sample_points_list,
     }
 
 
@@ -196,6 +207,13 @@ def main():
         print(f"推定: dtype=float32, point_dim=4 (KITTI), num_points={info['num_points']}")
         print(f"実際に存在する点の数: {info['valid_count']} / {info['num_points']} (比率: {info['valid_ratio']:.4f})")
         print(f"有効点のみで構成した場合のバイト数: {info['compacted_bytes']} バイト")
+
+        # 有効点のサンプル表示（最大5点）
+        samples = info.get('sample_points', [])
+        if samples:
+            print("サンプル点（最大5）:")
+            for s in samples:
+                print(f"  {s}")
 
         # CSV 出力が指定されていれば書き出す
         if args.csv:

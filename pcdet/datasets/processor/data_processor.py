@@ -6,6 +6,9 @@ import torch
 import torchvision
 from ...utils import box_utils, common_utils
 
+# グローバルフラグ: True のとき points_1 / points_2 のマスクに各キーの範囲ではなく 'integration' の range を使用する
+USE_INTEGRATION_RANGE_FOR_MASK = True
+
 tv = None
 try:
     import cumm.tensorview as tv
@@ -87,7 +90,9 @@ class DataProcessor(object):
 
         for key in ['points_1', 'points_2']:  # 複数点群を処理
             if data_dict.get(key, None) is not None:
-                mask = common_utils.mask_points_by_range(data_dict[key], self.point_cloud_range[key])
+                # グローバルフラグに応じて使用する point_cloud_range を切り替える
+                range_to_use = self.point_cloud_range['integration'] if USE_INTEGRATION_RANGE_FOR_MASK else self.point_cloud_range[key]
+                mask = common_utils.mask_points_by_range(data_dict[key], range_to_use)
                 data_dict[key] = data_dict[key][mask]
 
         if data_dict.get('gt_boxes', None) is not None and config.REMOVE_OUTSIDE_BOXES and self.training:

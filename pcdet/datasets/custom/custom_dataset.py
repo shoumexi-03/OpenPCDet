@@ -10,6 +10,9 @@ from ...ops.roiaware_pool3d import roiaware_pool3d_utils
 from ...utils import box_utils, common_utils, object3d_custom
 from ..dataset import DatasetTemplate
 
+# グローバルフラグ: True のとき points_2 に transform を適用する。False のときは既存の座標をそのまま使用する。
+USE_TRANSFORM_FOR_POINTS2 = False
+
 class CustomDataset(DatasetTemplate):
     def __init__(self, dataset_cfg, class_names, training=True, root_path=None, logger=None, ext='.bin'):
         """
@@ -255,15 +258,21 @@ class CustomDataset(DatasetTemplate):
             print("points_1 type: ", points_1.dtype)
             print("points_2 type: ", points_2.dtype)
 
-            # Transform points_2 to the box coordinate system
+            # Transform points_2 to the box coordinate system (or keep as-is depending on flag)
             if points_2.shape[1] > 3:
                 points_2_features = points_2[:, 3:].astype(np.float32) # Extract features
             else:
                 points_2_features = None
-            points_2_hom = np.hstack((points_2[:, :3], np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
-            points_2_transformed = (transform_matrix @ points_2_hom.T).T[:, :3].astype(np.float32)  # Apply transformation
-            if points_2_features is not None:
-                points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
+
+            if USE_TRANSFORM_FOR_POINTS2:
+                points_2_hom = np.hstack((points_2[:, :3], np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
+                points_2_transformed = (transform_matrix @ points_2_hom.T).T[:, :3].astype(np.float32)  # Apply transformation
+                if points_2_features is not None:
+                    points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
+            else:
+                # 既に座標変換済みの場合はそのまま使用
+                points_2_transformed = points_2.astype(np.float32)
+
             print("points_2_transformed type: ", points_2_transformed.dtype)
 
             annos = info['annos']

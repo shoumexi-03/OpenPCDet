@@ -308,6 +308,11 @@ def main():
             #     ref_scores=selected_scores, ref_labels=selected_labels
             #     )
 
+            V.draw_scenes(
+                points_1=data_dict['points_1'][:, 1:], points_2=data_dict['points_2'][:, 1:], ref_boxes=selected_boxes,
+                ref_scores=selected_scores, ref_labels=selected_labels
+                )
+
             # V.draw_scenes(
             #     points=data_dict['points_1'][:, 1:], ref_boxes=selected_boxes,
             #     ref_scores=selected_scores, ref_labels=selected_labels

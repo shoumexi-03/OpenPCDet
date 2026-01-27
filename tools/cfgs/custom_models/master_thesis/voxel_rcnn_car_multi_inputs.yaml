@@ -42,7 +42,6 @@ MODEL:
 
     VFE:
         NAME: MeanVFE_Multi_Inputs
-        INPUT_INDICES: [points_1, points_2]
 
     BACKBONE_3D:
         NAME: VoxelBackBone8x
