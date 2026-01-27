@@ -27,7 +27,7 @@ EOF
 DEFAULT_AT=""
 DEFAULT_IN="2h"
 # Default command to run when no command is given as arguments. Edit as needed.
-DEFAULT_CMD=(python train.py --cfg_file cfgs/custom_models/master_thesis/voxel_rcnn_car_points1.yaml --batch_size 8 --workers 1 --epochs 80 --fix_random_seed --seed 1)
+DEFAULT_CMD=(python train.py --cfg_file cfgs/custom_models/master_thesis/voxel_rcnn_car_points2.yaml --batch_size 8 --workers 1 --epochs 80 --fix_random_seed --seed 1)
 # -----------------------------
 
 AT=""
