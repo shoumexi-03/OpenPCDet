@@ -10,19 +10,6 @@ from ...ops.roiaware_pool3d import roiaware_pool3d_utils
 from ...utils import box_utils, common_utils, object3d_custom
 from ..dataset import DatasetTemplate
 
-try:
-    import tools.visual_utils.open3d_vis_utils as V
-except Exception:
-    V = None
-
-# グローバル設定: points_2 に座標変換を適用するかどうかを制御
-# True にすると読み込み時に transform_matrix が見つかれば points_2 に変換を適用します。
-APPLY_POINTS2_TRANSFORM = False
-# 新しいフラグ: points_2 を points_1 に統合するかどうかを制御します。
-# True にすると points_1 と points_2 を結合して input_dict['points_1'] に格納し、
-# points_2 にはダミー点を入れます。False の場合は個別に保持します。
-MERGE_POINTS2_INTO_POINTS1 = False
-
 class CustomDataset(DatasetTemplate):
     def __init__(self, dataset_cfg, class_names, training=True, root_path=None, logger=None, ext='.bin'):
         """
@@ -837,91 +824,9 @@ class CustomDataset(DatasetTemplate):
         # 点群ペアを取得
         points_1 = self.get_lidar(sample_idx, True, subdir='-1')  # サブディレクトリ -1
         points_2 = self.get_lidar(sample_idx, True, subdir='-2')  # サブディレクトリ -2
-
-        # print("points_1 shape: ", points_1.shape)
-        # print("points_1: ", points_1)
-        # print("points_2 shape: ", points_2.shape)
-        # print("points_2: ", points_2)
-        # # 0が含まれないpoints_2の値を５つ表示
-        # print("points_2 sample values (non-zero): ", points_2[points_2[:,1]!=0][:5])
-
-        # points_2 に座標変換を適用（グローバルフラグで制御）
-        if APPLY_POINTS2_TRANSFORM:
-            transform_matrix = np.array([
-                [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
-                [-6.28552900e-01, -7.75314141e-01,  6.10074928e-02,  7.68650390e+00],
-                [ 5.11275041e-02,  3.71212911e-02,  9.97927931e-01, -6.12326037e-01],
-                [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,  1.00000000e+00]
-            ])
-
-            try:
-                # points_2 を box3d_lidar の座標系に変換
-                # print(f"points_2 shape: {points_2.shape}")
-                points_2_batch_id = points_2[:, 3]
-                if points_2.shape[1] > 4:
-                    points_2_features = points_2[:, 4:].astype(np.float32) # Extract features
-                else:
-                    points_2_features = None
-                points_2_coord = points_2[:, 0:3].astype(np.float32)  # Extract XYZ coordinates
-                # points_2_hom = np.hstack((points_2[:, 1:4], np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
-                points_2_hom = np.hstack((points_2_coord, np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
-                # points_2_transformed = (transform_matrix @ points_2_hom.T).T[:, :3].astype(np.float32)  # Apply transformation
-                points_2_transformed = np.dot(transform_matrix, points_2_hom.T).T[:, :3].astype(np.float32)
-                # points_2_transformed = points_2_transformed[:, [2, 1, 0]]  # Convert back to original axis order
-                # points_2_transformed = np.hstack((points_2_batch_id[:, None], points_2_transformed))
-                points_2_transformed = np.hstack((points_2_transformed, points_2_batch_id[:, None]))  # Add batch IDs back
-                if points_2_features is not None:
-                    points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
-                points_2 = points_2_transformed
-            except Exception:
-                # 変換に失敗しても無視して読み込みを続行
-                pass
         
-        # print("After transform, points_2 shape: ", points_2.shape)
-
-        # MERGE_POINTS2_INTO_POINTS1 フラグが True の場合は
-        # - points_2 に座標変換を適用（上のコードブロック）し、
-        # - その後 points_1 と points_2 を結合して input_dict['points_1'] に格納します。
-        # False の場合は従来どおり両方を個別に格納します。
-        if MERGE_POINTS2_INTO_POINTS1:
-            try:
-                p1 = points_1.astype(np.float32)
-                p2 = points_2.astype(np.float32)
-                # c1 = p1.shape[1]
-                # c2 = p2.shape[1]
-                # if c1 < c2:
-                #     pad = np.zeros((p1.shape[0], c2 - c1), dtype=np.float32)
-                #     p1 = np.hstack((p1, pad))
-                # elif c2 < c1:
-                #     pad = np.zeros((p2.shape[0], c1 - c2), dtype=np.float32)
-                #     p2 = np.hstack((p2, pad))
-                merged = np.vstack((p1, p2))
-                input_dict['points_1'] = merged
-                # points_2 キーは残さず以降は points_1 のみで処理
-
-                # ダミーの1点を points_2 に入れる（列数を merged に合わせる）
-                try:
-                    dummy = np.zeros((1, merged.shape[1]), dtype=np.float32)
-                    # id 列は 0 に設定しておく
-                    dummy[0, 0] = 0.0
-                    input_dict['points_2'] = dummy
-                except Exception:
-                    # ダミー作成に失敗したら points_2 を空にしておく
-                    input_dict['points_2'] = np.zeros((0, merged.shape[1]), dtype=np.float32)
-
-                # print("Merged points_1 shape: ", input_dict['points_1'].shape)
-                # V.draw_scenes(points_1=input_dict['points_1'], points_2=input_dict['points_2'])
-
-            except Exception:
-                # 失敗時はフォールバックして従来どおり格納
-                input_dict['points_1'] = points_1
-                input_dict['points_2'] = points_2
-        else:
-            input_dict['points_1'] = points_1
-            input_dict['points_2'] = points_2
-
-        # print("input_dict['points_1'] shape: ", input_dict['points_1'].shape)
-        # print("input_dict['points_2'] shape: ", input_dict['points_2'].shape)
+        input_dict['points_1'] = points_1
+        input_dict['points_2'] = points_2
 
         # 各サンプルの処理直前に出力する（DataLoader のワーカー内で出力されます）
         mode_str = 'TRAINING' if self.training else 'EVAL'

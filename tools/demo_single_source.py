@@ -7,7 +7,7 @@ from pcdet.config import cfg, cfg_from_yaml_file
 from pcdet.datasets import DatasetTemplate
 from pcdet.models import build_network, load_data_to_gpu
 from pcdet.utils import common_utils
-from visual_utils import open3d_vis_utils as V
+
 
 class DemoDatasetSingle(DatasetTemplate):
     """Dataset that supports running with points_1 only, points_2 only, or both.
@@ -42,54 +42,19 @@ class DemoDatasetSingle(DatasetTemplate):
             if self.source == 'points_1':
                 points_1 = np.fromfile(p, dtype=np.float32).reshape(-1, 4)
                 p2 = self._counterpart_path(p, '-1', '-2')
-                points_2 = np.array([[0.0, 0.0, 0.0, 0.0]], dtype=np.float32)
+                if p2.exists():
+                    points_2 = np.fromfile(p2, dtype=np.float32).reshape(-1, 4)
+                else:
+                    # 欠損時は全コピーではなく最小のダミー点を用意する
+                    # フォーマットは (batch_id, x, y, z) を想定
+                    points_2 = np.array([[0.0, 0.0, 0.0, 0.0]], dtype=np.float32)
             elif self.source == 'points_2':
                 points_2 = np.fromfile(p, dtype=np.float32).reshape(-1, 4)
-                # print(f"points_2 shape before transform: {points_2.shape}")
-
-                # # points_2の0が含まれない要素を５つ表示
-                # non_zero_elements = points_2[points_2[:, 0] != 0]
-                # for i in range(min(5, non_zero_elements.shape[0])):
-                #     print(f'points_2[{i}] = {non_zero_elements[i]}')
-
-                transform_matrix = np.array([
-                    [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
-                    [-6.28552900e-01, -7.75314141e-01,  6.10074928e-02,  7.68650390e+00],
-                    [ 5.11275041e-02,  3.71212911e-02,  9.97927931e-01, -6.12326037e-01],
-                    [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,  1.00000000e+00]
-                ])
-
-                try:
-                    # points_2 を box3d_lidar の座標系に変換
-                    # print(f"points_2 shape: {points_2.shape}")
-                    points_2_batch_id = points_2[:, 3]
-                    if points_2.shape[1] > 4:
-                        points_2_features = points_2[:, 4:].astype(np.float32) # Extract features
-                    else:
-                        points_2_features = None
-                    points_2_coord = points_2[:, 0:3].astype(np.float32)  # Extract XYZ coordinates
-                    # points_2_hom = np.hstack((points_2[:, 1:4], np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
-                    points_2_hom = np.hstack((points_2_coord, np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
-                    # points_2_transformed = (transform_matrix @ points_2_hom.T).T[:, :3].astype(np.float32)  # Apply transformation
-                    points_2_transformed = np.dot(transform_matrix, points_2_hom.T).T[:, :3].astype(np.float32)
-                    # points_2_transformed = points_2_transformed[:, [2, 1, 0]]  # Convert back to original axis order
-                    # points_2_transformed = np.hstack((points_2_batch_id[:, None], points_2_transformed))
-                    points_2_transformed = np.hstack((points_2_transformed, points_2_batch_id[:, None]))  # Add batch IDs back
-                    if points_2_features is not None:
-                        points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
-                    points_2 = points_2_transformed
-                except Exception:
-                    # 変換に失敗しても無視して読み込みを続行
-                    print(f"Failed to transform points_2: {points_2.shape}")
-                    pass
-
-                # print(f"points_2 shape after transform: {points_2.shape}")
-                # print(f"points_2 sample values (non-zero): ", points_2[points_2[:,1]!=0][:5])
-
                 p1 = self._counterpart_path(p, '-2', '-1')
-                points_1 = np.array([[0.0, 0.0, 0.0, 0.0]], dtype=np.float32)
-
-                # V.draw_scenes(points_1=points_2[:, 0:3], points_2=points_1[:, 0:3])
+                if p1.exists():
+                    points_1 = np.fromfile(p1, dtype=np.float32).reshape(-1, 4)
+                else:
+                    points_1 = np.array([[0.0, 0.0, 0.0, 0.0]], dtype=np.float32)
             else:  # both
                 points_1 = np.fromfile(p, dtype=np.float32).reshape(-1, 4)
                 p2 = self._counterpart_path(p, '-1', '-2')

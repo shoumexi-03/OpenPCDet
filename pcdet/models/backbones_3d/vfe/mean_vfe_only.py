@@ -25,7 +25,6 @@ class MeanVFE_Only(VFETemplate):
         
         # # batch_dict内のキーを確認
         # print(batch_dict.keys())
-        # print(f"Processing input index: {self.model_cfg.INPUT_INDEX}")
 
         voxel_features, voxel_num_points = batch_dict[f'voxels_{self.model_cfg.INPUT_INDEX}'], batch_dict[f'voxel_num_points_{self.model_cfg.INPUT_INDEX}']
         points_mean = voxel_features[:, :, :].sum(dim=1, keepdim=False)
