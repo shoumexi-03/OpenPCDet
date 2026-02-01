@@ -38,10 +38,10 @@ DATA_CONFIG:
               WORLD_SCALE_RANGE: [0.95, 1.05]
      
 MODEL:
-    NAME: VoxelRCNN_Multi_Inputs
+    NAME: VoxelRCNN
 
     VFE:
-        NAME: MeanVFE_Multi_Inputs
+        NAME: MeanVFE
 
     BACKBONE_3D:
         NAME: VoxelBackBone8x

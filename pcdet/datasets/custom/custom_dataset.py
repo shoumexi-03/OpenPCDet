@@ -1,6 +1,7 @@
 import copy
 import pickle
 import os
+from pathlib import Path
 
 import numpy as np
 from skimage import io
@@ -11,7 +12,7 @@ from ...utils import box_utils, common_utils, object3d_custom
 from ..dataset import DatasetTemplate
 
 # グローバルフラグ: True のとき points_2 に transform を適用する。False のときは既存の座標をそのまま使用する。
-USE_TRANSFORM_FOR_POINTS2 = False
+# USE_TRANSFORM_FOR_POINTS2 = False
 
 class CustomDataset(DatasetTemplate):
     def __init__(self, dataset_cfg, class_names, training=True, root_path=None, logger=None, ext='.bin'):
@@ -188,7 +189,7 @@ class CustomDataset(DatasetTemplate):
     #     return np.fromfile(str(lidar_file), dtype=np.float32).reshape(-1, 4)
 
     # 入力点群のディレクトリ指定に対応
-    def get_lidar(self, idx, getitem, subdir):
+    def get_lidar(self, idx, getitem):
         """
             Loads point clouds for a sample from a specified subdirectory.
                 Args:
@@ -200,9 +201,11 @@ class CustomDataset(DatasetTemplate):
         """
         # サブディレクトリの指定を反映
         if getitem == True:
-            lidar_file = self.root_split_path + '/velodyne/' + subdir + ('/%s.bin' % idx)
+            # lidar_file = self.root_split_path + '/velodyne/' + subdir + ('/%s.bin' % idx)
+            lidar_file = Path(self.root_split_path) / 'velodyne' / f'{idx}.bin'
         else:
-            lidar_file = self.root_split_path / 'velodyne' / subdir / ('%s.bin' % idx)
+            # lidar_file = self.root_split_path / 'velodyne' / subdir / ('%s.bin' % idx)
+            lidar_file = self.root_split_path / 'velodyne' / ('%s.bin' % idx)
         
         # ファイルを読み込んで形状を変換
         return np.fromfile(str(lidar_file), dtype=np.float32).reshape(-1, 4)
@@ -224,25 +227,27 @@ class CustomDataset(DatasetTemplate):
         import torch
 
         # Specify the direction
-        database_save_path_1 = Path(self.root_path) / ('gt_database_1' if split == 'train' else ('gt_database_1_%s' % split))
-        database_save_path_2 = Path(self.root_path) / ('gt_database_2' if split == 'train' else ('gt_database_2_%s' % split))
+        # database_save_path_1 = Path(self.root_path) / ('gt_database_1' if split == 'train' else ('gt_database_1_%s' % split))
+        # database_save_path_2 = Path(self.root_path) / ('gt_database_2' if split == 'train' else ('gt_database_2_%s' % split))
+        database_save_path = Path(self.root_path) / ('gt_database' if split == 'train' else ('gt_database_%s' % split))
         db_info_save_path = Path(self.root_path) / ('custom_dbinfos_%s.pkl' % split)
 
-        database_save_path_1.mkdir(parents=True, exist_ok=True)
-        database_save_path_2.mkdir(parents=True, exist_ok=True)
+        # database_save_path_1.mkdir(parents=True, exist_ok=True)
+        # database_save_path_2.mkdir(parents=True, exist_ok=True)
+        database_save_path.mkdir(parents=True, exist_ok=True)
         all_db_infos = {}
 
         # Open 'custom_train_info.pkl'
         with open(info_path, 'rb') as f:
             infos = pickle.load(f)
 
-        # Define the transformation matrix for points_2 -> box coordinates
-        transform_matrix = np.array([
-            [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
-            [-6.28552900e-01, -7.75314141e-01,  6.10074928e-02,  7.68650390e+00],
-            [ 5.11275041e-02,  3.71212911e-02,  9.97927931e-01, -6.12326037e-01],
-            [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,  1.00000000e+00]
-        ])
+        # # Define the transformation matrix for points_2 -> box coordinates
+        # transform_matrix = np.array([
+        #     [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
+        #     [-6.28552900e-01, -7.75314141e-01,  6.10074928e-02,  7.68650390e+00],
+        #     [ 5.11275041e-02,  3.71212911e-02,  9.97927931e-01, -6.12326037e-01],
+        #     [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,  1.00000000e+00]
+        # ])
 
         # For each .bin file
         for k in range(len(infos)):
@@ -251,29 +256,31 @@ class CustomDataset(DatasetTemplate):
             # Get current scene info
             info = infos[k]
             sample_idx = info['point_cloud']['lidar_idx']
-            points_1 = self.get_lidar(sample_idx, False, subdir='-1')
-            points_2 = self.get_lidar(sample_idx, False, subdir='-2')
+            # points_1 = self.get_lidar(sample_idx, False, subdir='-1')
+            # points_2 = self.get_lidar(sample_idx, False, subdir='-2')
+            points = self.get_lidar(sample_idx, False)
 
             #　値の型を確認
-            print("points_1 type: ", points_1.dtype)
-            print("points_2 type: ", points_2.dtype)
+            # print("points_1 type: ", points_1.dtype)
+            # print("points_2 type: ", points_2.dtype)
+            print("points type: ", points.dtype)
 
             # Transform points_2 to the box coordinate system (or keep as-is depending on flag)
-            if points_2.shape[1] > 3:
-                points_2_features = points_2[:, 3:].astype(np.float32) # Extract features
-            else:
-                points_2_features = None
+            # if points_2.shape[1] > 3:
+            #     points_2_features = points_2[:, 3:].astype(np.float32) # Extract features
+            # else:
+            #     points_2_features = None
 
-            if USE_TRANSFORM_FOR_POINTS2:
-                points_2_hom = np.hstack((points_2[:, :3], np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
-                points_2_transformed = (transform_matrix @ points_2_hom.T).T[:, :3].astype(np.float32)  # Apply transformation
-                if points_2_features is not None:
-                    points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
-            else:
-                # 既に座標変換済みの場合はそのまま使用
-                points_2_transformed = points_2.astype(np.float32)
+            # if USE_TRANSFORM_FOR_POINTS2:
+            #     points_2_hom = np.hstack((points_2[:, :3], np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
+            #     points_2_transformed = (transform_matrix @ points_2_hom.T).T[:, :3].astype(np.float32)  # Apply transformation
+            #     if points_2_features is not None:
+            #         points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
+            # else:
+            #     # 既に座標変換済みの場合はそのまま使用
+            #     points_2_transformed = points_2.astype(np.float32)
 
-            print("points_2_transformed type: ", points_2_transformed.dtype)
+            # print("points_2_transformed type: ", points_2_transformed.dtype)
 
             annos = info['annos']
             names = annos['name']
@@ -298,55 +305,69 @@ class CustomDataset(DatasetTemplate):
                 # print('point_indices shape: ' , (point_indices[i].shape))
                 print('gt_boxes : ' , (gt_boxes[i]))
                 print('gt_boxes shape: ' , (gt_boxes[i].shape))
-                filename_1 = '%s_%s_%d_1.bin' % (sample_idx, names[i], i)
-                filename_2 = '%s_%s_%d_2.bin' % (sample_idx, names[i], i)
-                filepath_1 = database_save_path_1 / filename_1
-                filepath_2 = database_save_path_2 / filename_2
+                # filename_1 = '%s_%s_%d_1.bin' % (sample_idx, names[i], i)
+                # filename_2 = '%s_%s_%d_2.bin' % (sample_idx, names[i], i)
+                # filepath_1 = database_save_path_1 / filename_1
+                # filepath_2 = database_save_path_2 / filename_2
+                filename = '%s_%s_%d.bin' % (sample_idx, names[i], i)
+                filepath = database_save_path / filename
 
                 # Extract points inside the GT box for both point clouds
-                point_indices_1 = roiaware_pool3d_utils.points_in_boxes_cpu(
-                    torch.from_numpy(points_1[:, :3]), torch.from_numpy(gt_boxes[i:i+1])  # 1つのボックスのみ渡す
-                ).numpy()
-
-                point_indices_2 = roiaware_pool3d_utils.points_in_boxes_cpu(
-                    torch.from_numpy(points_2_transformed[:, :3]), torch.from_numpy(gt_boxes[i:i+1])  # 1つのボックスのみ渡す
+                # point_indices_1 = roiaware_pool3d_utils.points_in_boxes_cpu(
+                #     torch.from_numpy(points_1[:, :3]), torch.from_numpy(gt_boxes[i:i+1])  # 1つのボックスのみ渡す
+                # ).numpy()
+                # point_indices_2 = roiaware_pool3d_utils.points_in_boxes_cpu(
+                #     torch.from_numpy(points_2_transformed[:, :3]), torch.from_numpy(gt_boxes[i:i+1])  # 1つのボックスのみ渡す
+                # ).numpy()
+                point_indices = roiaware_pool3d_utils.points_in_boxes_cpu(
+                    torch.from_numpy(points[:, :3]), torch.from_numpy(gt_boxes[i:i+1])  # 1つのボックスのみ渡す
                 ).numpy()
 
                 # Get GT points
-                gt_points_1 = points_1[point_indices_1[0] > 0]
-                gt_points_2 = points_2_transformed[point_indices_2[0] > 0]
+                # gt_points_1 = points_1[point_indices_1[0] > 0]
+                # gt_points_2 = points_2_transformed[point_indices_2[0] > 0]
+                gt_points = points[point_indices[0] > 0]
 
                 # Normalize GT points by subtracting box center
-                gt_points_1[:, :3] -= gt_boxes[i, :3]
-                gt_points_2[:, :3] -= gt_boxes[i, :3]
+                # gt_points_1[:, :3] -= gt_boxes[i, :3]
+                # gt_points_2[:, :3] -= gt_boxes[i, :3]
+                gt_points[:, :3] -= gt_boxes[i, :3]
                 
                 # Save GT points if they exist
-                if gt_points_1.shape[0] > 0:
-                    with open(filepath_1, 'w') as f:
-                        gt_points_1.tofile(f)
-
-                if gt_points_2.shape[0] > 0:
-                    with open(filepath_2, 'w') as f:
-                        gt_points_2.tofile(f)
+                # if gt_points_1.shape[0] > 0:
+                #     with open(filepath_1, 'w') as f:
+                #         gt_points_1.tofile(f)
+                # if gt_points_2.shape[0] > 0:
+                #     with open(filepath_2, 'w') as f:
+                #         gt_points_2.tofile(f)
+                if gt_points.shape[0] > 0:
+                    with open(filepath, 'w') as f:
+                        gt_points.tofile(f)
 
                 if (used_classes is None) or names[i] in used_classes:
-                    db_path_1 = str(filepath_1.relative_to(self.root_path))
-                    db_info_1 = {
-                        'name': names[i], 'path': db_path_1, 'gt_idx': i,
-                        'box3d_lidar': gt_boxes[i], 'num_points_in_gt': gt_points_1.shape[0]
-                    }
-
-                    db_path_2 = str(filepath_2.relative_to(self.root_path))
-                    db_info_2 = {
-                        'name': names[i], 'path': db_path_2, 'gt_idx': i,
-                        'box3d_lidar': gt_boxes[i], 'num_points_in_gt': gt_points_2.shape[0]
+                    # db_path_1 = str(filepath_1.relative_to(self.root_path))
+                    # db_info_1 = {
+                    #     'name': names[i], 'path': db_path_1, 'gt_idx': i,
+                    #     'box3d_lidar': gt_boxes[i], 'num_points_in_gt': gt_points_1.shape[0]
+                    # }
+                    # db_path_2 = str(filepath_2.relative_to(self.root_path))
+                    # db_info_2 = {
+                    #     'name': names[i], 'path': db_path_2, 'gt_idx': i,
+                    #     'box3d_lidar': gt_boxes[i], 'num_points_in_gt': gt_points_2.shape[0]
+                    # }
+                    db_path = str(filepath.relative_to(self.root_path))
+                    db_info = {
+                        'name': names[i], 'path': db_path, 'gt_idx': i,
+                        'box3d_lidar': gt_boxes[i], 'num_points_in_gt': gt_points.shape[0]
                     }
 
                     if names[i] in all_db_infos:
-                        all_db_infos[names[i]].append(db_info_1)
-                        all_db_infos[names[i]].append(db_info_2)
+                        # all_db_infos[names[i]].append(db_info_1)
+                        # all_db_infos[names[i]].append(db_info_2)
+                        all_db_infos[names[i]].append(db_info)
                     else:
-                        all_db_infos[names[i]] = [db_info_1, db_info_2]
+                        # all_db_infos[names[i]] = [db_info_1, db_info_2]
+                        all_db_infos[names[i]] = [db_info]
 
         # Output the num of all classes in database
         for k, v in all_db_infos.items():
@@ -831,15 +852,17 @@ class CustomDataset(DatasetTemplate):
         #     })
 
         # 点群ペアを取得
-        points_1 = self.get_lidar(sample_idx, True, subdir='-1')  # サブディレクトリ -1
-        points_2 = self.get_lidar(sample_idx, True, subdir='-2')  # サブディレクトリ -2
+        # points_1 = self.get_lidar(sample_idx, True, subdir='-1')  # サブディレクトリ -1
+        # points_2 = self.get_lidar(sample_idx, True, subdir='-2')  # サブディレクトリ -2
+        points = self.get_lidar(sample_idx, True)  # 単一の点群ファイル
 
-        # グローバルフラグが True のとき、points_2 を 1点のダミー点群に置き換える
-        if USE_TRANSFORM_FOR_POINTS2:
-            points_2 = np.array([[0.0, 0.0, 0.0, 0.0]], dtype=np.float32)
+        # # グローバルフラグが True のとき、points_2 を 1点のダミー点群に置き換える
+        # if USE_TRANSFORM_FOR_POINTS2:
+        #     points_2 = np.array([[0.0, 0.0, 0.0, 0.0]], dtype=np.float32)
         
-        input_dict['points_1'] = points_1
-        input_dict['points_2'] = points_2
+        # input_dict['points_1'] = points_1
+        # input_dict['points_2'] = points_2
+        input_dict['points'] = points
 
         # 各サンプルの処理直前に出力する（DataLoader のワーカー内で出力されます）
         mode_str = 'TRAINING' if self.training else 'EVAL'

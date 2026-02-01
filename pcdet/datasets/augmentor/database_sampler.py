@@ -367,26 +367,27 @@ class DataBaseSampler(object):
         gt_boxes_mask = data_dict['gt_boxes_mask']
         gt_boxes = data_dict['gt_boxes'][gt_boxes_mask]
         gt_names = data_dict['gt_names'][gt_boxes_mask]
-        points_1 = data_dict['points_1']
-        points_2 = data_dict['points_2']
+        # points_1 = data_dict['points_1']
+        # points_2 = data_dict['points_2']
+        points = data_dict['points']
 
-        # points_2 を box3d_lidar の座標系に変換するための行列を定義
-        transform_matrix = np.array([
-            [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
-            [-6.28552900e-01, -7.75314141e-01,  6.10074928e-02,  7.68650390e+00],
-            [ 5.11275041e-02,  3.71212911e-02,  9.97927931e-01, -6.12326037e-01],
-            [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,  1.00000000e+00]
-        ])
+        # # points_2 を box3d_lidar の座標系に変換するための行列を定義
+        # transform_matrix = np.array([
+        #     [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
+        #     [-6.28552900e-01, -7.75314141e-01,  6.10074928e-02,  7.68650390e+00],
+        #     [ 5.11275041e-02,  3.71212911e-02,  9.97927931e-01, -6.12326037e-01],
+        #     [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,  1.00000000e+00]
+        # ])
 
-        # points_2 を box3d_lidar の座標系に変換
-        if points_2.shape[1] > 3:
-            points_2_features = points_2[:, 3:].astype(np.float32) # Extract features
-        else:
-            points_2_features = None
-        points_2_hom = np.hstack((points_2[:, :3], np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
-        points_2_transformed = (transform_matrix @ points_2_hom.T).T[:, :3].astype(np.float32)  # Apply transformation
-        if points_2_features is not None:
-            points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
+        # # points_2 を box3d_lidar の座標系に変換
+        # if points_2.shape[1] > 3:
+        #     points_2_features = points_2[:, 3:].astype(np.float32) # Extract features
+        # else:
+        #     points_2_features = None
+        # points_2_hom = np.hstack((points_2[:, :3], np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
+        # points_2_transformed = (transform_matrix @ points_2_hom.T).T[:, :3].astype(np.float32)  # Apply transformation
+        # if points_2_features is not None:
+        #     points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
 
         # 地面情報を考慮する場合、ボックスを地面に適応させる
         if self.sampler_cfg.get('USE_ROAD_PLANE', False) and mv_height is None:
@@ -397,8 +398,9 @@ class DataBaseSampler(object):
             data_dict.pop('road_plane')
 
         # オブジェクト点群
-        obj_points_list_1 = []
-        obj_points_list_2 = []
+        # obj_points_list_1 = []
+        # obj_points_list_2 = []
+        obj_points_list = []
 
         # 画像ベースのデータ拡張用の辞書を初期化
         img_aug_gt_dict = self.initilize_image_aug_dict(data_dict, gt_boxes_mask)
@@ -437,51 +439,58 @@ class DataBaseSampler(object):
                 )
 
             # 点群の種類を判定（_1.bin は points_1, _2.bin は points_2）
-            if "_1.bin" in info['path']:
-                obj_points_list_1.append(obj_points)
-            elif "_2.bin" in info['path']:
-                obj_points_list_2.append(obj_points)
-            else:
-                raise ValueError(f"Unexpected file path format: {info['path']}")
+            # if "_1.bin" in info['path']:
+            #     obj_points_list_1.append(obj_points)
+            # elif "_2.bin" in info['path']:
+            #     obj_points_list_2.append(obj_points)
+            # else:
+            #     raise ValueError(f"Unexpected file path format: {info['path']}")
+            obj_points_list.append(obj_points)
 
-        obj_points_1 = np.concatenate(obj_points_list_1, axis=0) if obj_points_list_1 else np.empty((0, points_1.shape[-1]))
-        obj_points_2 = np.concatenate(obj_points_list_2, axis=0) if obj_points_list_2 else np.empty((0, points_2.shape[-1]))
+        # obj_points_1 = np.concatenate(obj_points_list_1, axis=0) if obj_points_list_1 else np.empty((0, points_1.shape[-1]))
+        # obj_points_2 = np.concatenate(obj_points_list_2, axis=0) if obj_points_list_2 else np.empty((0, points_2.shape[-1]))
+        obj_points = np.concatenate(obj_points_list, axis=0) if obj_points_list else np.empty((0, points.shape[-1]))
 
         # 時間フィルタリングを適用
         if self.sampler_cfg.get('FILTER_OBJ_POINTS_BY_TIMESTAMP', False):
             min_time = min(self.sampler_cfg.TIME_RANGE[0], self.sampler_cfg.TIME_RANGE[1])
             max_time = max(self.sampler_cfg.TIME_RANGE[0], self.sampler_cfg.TIME_RANGE[1])
-            time_mask_1 = np.logical_and(obj_points_1[:, -1] < max_time + 1e-6, obj_points_1[:, -1] > min_time - 1e-6)
-            time_mask_2 = np.logical_and(obj_points_2[:, -1] < max_time + 1e-6, obj_points_2[:, -1] > min_time - 1e-6)
-            obj_points_1 = obj_points_1[time_mask_1]
-            obj_points_2 = obj_points_2[time_mask_2]
+            # time_mask_1 = np.logical_and(obj_points_1[:, -1] < max_time + 1e-6, obj_points_1[:, -1] > min_time - 1e-6)
+            # time_mask_2 = np.logical_and(obj_points_2[:, -1] < max_time + 1e-6, obj_points_2[:, -1] > min_time - 1e-6)
+            time_mask = np.logical_and(obj_points[:, -1] < max_time + 1e-6, obj_points[:, -1] > min_time - 1e-6)
+            # obj_points_1 = obj_points_1[time_mask_1]
+            # obj_points_2 = obj_points_2[time_mask_2]
+            obj_points = obj_points[time_mask]
 
         # サンプルされた GT ボックス内の不要な点を削除
         large_sampled_gt_boxes = box_utils.enlarge_box3d(
             sampled_gt_boxes[:, 0:7], extra_width=self.sampler_cfg.REMOVE_EXTRA_WIDTH
         )
-        points_1 = box_utils.remove_points_in_boxes3d(points_1, large_sampled_gt_boxes)
-        points_2_transformed = box_utils.remove_points_in_boxes3d(points_2_transformed, large_sampled_gt_boxes)
+        # points_1 = box_utils.remove_points_in_boxes3d(points_1, large_sampled_gt_boxes)
+        # points_2_transformed = box_utils.remove_points_in_boxes3d(points_2_transformed, large_sampled_gt_boxes)
+        points = box_utils.remove_points_in_boxes3d(points, large_sampled_gt_boxes)
     
-        points_1 = np.concatenate([obj_points_1[:, :points_1.shape[-1]], points_1], axis=0)
-        points_2_transformed = np.concatenate([obj_points_2[:, :points_2_transformed.shape[-1]], points_2_transformed], axis=0)
+        # points_1 = np.concatenate([obj_points_1[:, :points_1.shape[-1]], points_1], axis=0)
+        # points_2_transformed = np.concatenate([obj_points_2[:, :points_2_transformed.shape[-1]], points_2_transformed], axis=0)
+        points = np.concatenate([obj_points[:, :points.shape[-1]], points], axis=0)
 
-        # points_2 を元の座標系に戻す
-        if points_2_transformed.shape[1] > 3:
-            points_2_features = points_2_transformed[:, 3:].astype(np.float32)
-        else:
-            points_2_features = None
-        points_2_transformed_hom = np.hstack((points_2_transformed[:, :3], np.ones((points_2_transformed.shape[0], 1))))
-        points_2 = (np.linalg.inv(transform_matrix) @ points_2_transformed_hom.T).T[:, :3].astype(np.float32)
-        if points_2_features is not None:
-            points_2 = np.hstack((points_2, points_2_features))
+        # # points_2 を元の座標系に戻す
+        # if points_2_transformed.shape[1] > 3:
+        #     points_2_features = points_2_transformed[:, 3:].astype(np.float32)
+        # else:
+        #     points_2_features = None
+        # points_2_transformed_hom = np.hstack((points_2_transformed[:, :3], np.ones((points_2_transformed.shape[0], 1))))
+        # points_2 = (np.linalg.inv(transform_matrix) @ points_2_transformed_hom.T).T[:, :3].astype(np.float32)
+        # if points_2_features is not None:
+        #     points_2 = np.hstack((points_2, points_2_features))
 
         sampled_gt_names = np.array([x['name'] for x in total_valid_sampled_dict])
         gt_names = np.concatenate([gt_names, sampled_gt_names], axis=0)
         gt_boxes = np.concatenate([gt_boxes, sampled_gt_boxes], axis=0)
 
-        data_dict['points_1'] = points_1
-        data_dict['points_2'] = points_2
+        # data_dict['points_1'] = points_1
+        # data_dict['points_2'] = points_2
+        data_dict['points'] = points
         data_dict['gt_names'] = gt_names
         data_dict['gt_boxes'] = gt_boxes
 

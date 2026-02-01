@@ -27,15 +27,15 @@ class PointFeatureEncoder(object):
                 ...
         """
         # print("point_feature_encoder.py: forward")
-        # data_dict['points'], use_lead_xyz = getattr(self, self.point_encoding_config.encoding_type)(
-        #     data_dict['points']
+        data_dict['points'], use_lead_xyz = getattr(self, self.point_encoding_config.encoding_type)(
+            data_dict['points']
+        )
+        # data_dict['points_1'], use_lead_xyz = getattr(self, self.point_encoding_config.encoding_type)(
+        #     data_dict['points_1']
         # )
-        data_dict['points_1'], use_lead_xyz = getattr(self, self.point_encoding_config.encoding_type)(
-            data_dict['points_1']
-        )
-        data_dict['points_2'], use_lead_xyz = getattr(self, self.point_encoding_config.encoding_type)(
-            data_dict['points_2']
-        )
+        # data_dict['points_2'], use_lead_xyz = getattr(self, self.point_encoding_config.encoding_type)(
+        #     data_dict['points_2']
+        # )
         data_dict['use_lead_xyz'] = use_lead_xyz
        
         if self.point_encoding_config.get('filter_sweeps', False) and 'timestamp' in self.src_feature_list:

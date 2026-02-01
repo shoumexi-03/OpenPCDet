@@ -23,14 +23,15 @@ class DatasetTemplate(torch_data.Dataset):
         if self.dataset_cfg is None or class_names is None:
             return
 
-        # self.point_cloud_range = np.array(self.dataset_cfg.POINT_CLOUD_RANGE, dtype=np.float32)
-        self.point_cloud_range = {
-            key: (np.array(value, dtype=np.float32) if isinstance(value, list) else value)
-            for key, value in self.dataset_cfg.POINT_CLOUD_RANGE.items()
-        }
+        self.point_cloud_range = np.array(self.dataset_cfg.POINT_CLOUD_RANGE, dtype=np.float32)
+        # self.point_cloud_range = {
+        #     key: (np.array(value, dtype=np.float32) if isinstance(value, list) else value)
+        #     for key, value in self.dataset_cfg.POINT_CLOUD_RANGE.items()
+        # }
         self.point_feature_encoder = PointFeatureEncoder(
             self.dataset_cfg.POINT_FEATURE_ENCODING,
-            point_cloud_range=self.point_cloud_range['integration']
+            # point_cloud_range=self.point_cloud_range['integration']
+            point_cloud_range=self.point_cloud_range
         )
         self.data_augmentor = DataAugmentor(
             self.root_path, self.dataset_cfg.DATA_AUGMENTOR, self.class_names, logger=self.logger
@@ -207,10 +208,10 @@ class DatasetTemplate(torch_data.Dataset):
             if data_dict.get('gt_boxes2d', None) is not None:
                 data_dict['gt_boxes2d'] = data_dict['gt_boxes2d'][selected]
 
-        # if data_dict.get('points', None) is not None:
-        #     data_dict = self.point_feature_encoder.forward(data_dict)
-        if data_dict.get('points_1', None) is not None and data_dict.get('points_2', None) is not None:
+        if data_dict.get('points', None) is not None:
             data_dict = self.point_feature_encoder.forward(data_dict)
+        # if data_dict.get('points_1', None) is not None and data_dict.get('points_2', None) is not None:
+        #     data_dict = self.point_feature_encoder.forward(data_dict)
 
         data_dict = self.data_processor.forward(
             data_dict=data_dict
@@ -237,7 +238,8 @@ class DatasetTemplate(torch_data.Dataset):
         for key, val in data_dict.items():
             # print(key)
             try:
-                if key in ['voxels_points_1', 'voxels_points_2', 'voxel_num_points_points_1', 'voxel_num_points_points_2']:
+                # if key in ['voxels_points_1', 'voxels_points_2', 'voxel_num_points_points_1', 'voxel_num_points_points_2']:
+                if key in ['voxels', 'voxel_num_points']:
                     if isinstance(val[0], list):
                         batch_size_ratio = len(val[0])
                         val = [i for item in val for i in item]
@@ -248,7 +250,8 @@ class DatasetTemplate(torch_data.Dataset):
                     #     print(val)
                     ret[key] = np.concatenate(val, axis=0)
                 # elif key in ['points', 'voxel_coords']:
-                elif key in ['points_1', 'points_2', 'voxel_coords_points_1', 'voxel_coords_points_2']: # 入力点群2つに対応
+                # elif key in ['points_1', 'points_2', 'voxel_coords_points_1', 'voxel_coords_points_2']: # 入力点群2つに対応
+                elif key in ['points', 'voxel_coords']:
                     coors = []
                     if isinstance(val[0], list):
                         val =  [i for item in val for i in item]
