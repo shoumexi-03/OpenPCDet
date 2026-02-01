@@ -42,7 +42,7 @@ MODEL:
 
     VFE:
         NAME: MeanVFE_Only
-        INPUT_INDEX: points_2
+        INPUT_INDEX: points_1
 
     BACKBONE_3D:
         NAME: VoxelBackBone8x

@@ -21,7 +21,7 @@ elements = ["x_conv1", "batch_size"]
 chunk_size = 1024 * 1024
 
 # エッジ側でデータサイズ計測を行うかどうか (1=計測する, 0=計測しない)
-EDGE_MEASURE_DATA_SIZE = 1
+EDGE_MEASURE_DATA_SIZE = 0
 
 class VoxelRCNN_Multi_Encoder_Quantization(Detector3DTemplate):
     def __init__(self, model_cfg, num_class, dataset):
@@ -1040,6 +1040,10 @@ class VoxelRCNN_Multi_Encoder_Quantization_Server(Detector3DTemplate):
         サーバ側 forward: 事前に accept して渡されたコネクション conn1, conn2 を使って
         受信→処理→応答 を行う。ソケットの生成/accept/クローズは呼び出し側で行うこと。
         """
+
+        decompression_end_time = 0.0
+        integraion_end_time = 0.0
+
         server_start_time = time.perf_counter()
 
         # 並列に受信＋パースを実行（ThreadPoolExecutor）
@@ -1065,8 +1069,12 @@ class VoxelRCNN_Multi_Encoder_Quantization_Server(Detector3DTemplate):
         }
 
         # モデルの残り処理を実行
-        for cur_module in self.module_list:
+        for i, cur_module in enumerate(self.module_list):
             batch_dict = cur_module(batch_dict)
+            if i == 0:
+                decompression_end_time = time.perf_counter()
+            if i == 1:
+                integraion_end_time = time.perf_counter()
 
         # 処理完了をエッジへ通知（ACK）
         try:
@@ -1087,7 +1095,7 @@ class VoxelRCNN_Multi_Encoder_Quantization_Server(Detector3DTemplate):
         else:
             pred_dicts, recall_dicts = self.post_processing(batch_dict)
             # 出力に per_edge_info とタイムスタンプを含める
-            return pred_dicts, recall_dicts, per_edge_info, [server_start_time, end_all_deserialize_time]
+            return pred_dicts, recall_dicts, per_edge_info, [server_start_time, end_all_deserialize_time, decompression_end_time, integraion_end_time]
 
     def get_training_loss(self):
         disp_dict = {}

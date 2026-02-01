@@ -7,7 +7,7 @@ import torchvision
 from ...utils import box_utils, common_utils
 
 # グローバルフラグ: True のとき points_1 / points_2 のマスクに各キーの範囲ではなく 'integration' の range を使用する
-USE_INTEGRATION_RANGE_FOR_MASK = True
+USE_INTEGRATION_RANGE_FOR_MASK = False
 
 tv = None
 try:

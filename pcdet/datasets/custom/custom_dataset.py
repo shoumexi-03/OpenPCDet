@@ -11,7 +11,9 @@ from ...utils import box_utils, common_utils, object3d_custom
 from ..dataset import DatasetTemplate
 
 # グローバルフラグ: True のとき points_2 に transform を適用する。False のときは既存の座標をそのまま使用する。
-USE_TRANSFORM_FOR_POINTS2 = False
+USE_TRANSFORM_FOR_POINTS2 = True
+
+USE_DUMMY_POINTS2 = False  # True のとき points_2 をダミーで埋める。False のときは通常通り読み込む。
 
 class CustomDataset(DatasetTemplate):
     def __init__(self, dataset_cfg, class_names, training=True, root_path=None, logger=None, ext='.bin'):
@@ -82,6 +84,19 @@ class CustomDataset(DatasetTemplate):
                 obj_list = self.get_label(sample_idx)
                 # build an empty annotations dict
                 annotations = {}
+
+                # ★ここを追加：GTが0個のフレームを許容する
+                if len(obj_list) == 0:
+                    annotations['name'] = np.array([], dtype=str)
+                    annotations['bbox'] = np.zeros((0, 4), dtype=np.float32)
+                    annotations['dimensions'] = np.zeros((0, 3), dtype=np.float32)
+                    annotations['location'] = np.zeros((0, 3), dtype=np.float32)
+                    annotations['rotation_y'] = np.zeros((0,), dtype=np.float32)
+                    annotations['index'] = np.zeros((0,), dtype=np.int32)
+                    annotations['gt_boxes_lidar'] = np.zeros((0, 7), dtype=np.float32)
+                    info['annos'] = annotations
+                    return info
+
                 # add to annotations ==> refer to 'object3d_custom' (no truncated,occluded,alpha,bbox)
                 annotations['name'] = np.array([obj.cls_type for obj in obj_list]) # 1-dimension
                 annotations['bbox'] = np.array([obj.box2d.reshape(1,4) for obj in obj_list]) # 2-dimension
@@ -832,11 +847,13 @@ class CustomDataset(DatasetTemplate):
 
         # 点群ペアを取得
         points_1 = self.get_lidar(sample_idx, True, subdir='-1')  # サブディレクトリ -1
-        points_2 = self.get_lidar(sample_idx, True, subdir='-2')  # サブディレクトリ -2
+        # points_2 = self.get_lidar(sample_idx, True, subdir='-2')  # サブディレクトリ -2
 
-        # グローバルフラグが True のとき、points_2 を 1点のダミー点群に置き換える
-        if USE_TRANSFORM_FOR_POINTS2:
-            points_2 = np.array([[0.0, 0.0, 0.0, 0.0]], dtype=np.float32)
+        if USE_DUMMY_POINTS2:
+            # ダミーの points_2 を生成（points_1 と同じ形状でゼロ埋め）
+            points_2 = np.array([0.0, 0.0, 0.0, 0.0], dtype=np.float32).reshape(1, 4)
+        else:
+            points_2 = self.get_lidar(sample_idx, True, subdir='-2')  # サブディレクトリ -2
         
         input_dict['points_1'] = points_1
         input_dict['points_2'] = points_2

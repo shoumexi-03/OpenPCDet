@@ -213,6 +213,7 @@ def main():
             selected_boxes = pred_boxes[select_mask]
             selected_scores = pred_scores[select_mask]
             selected_labels = pred_labels[select_mask].astype(int)
+            print(f"Number of boxes after score thresholding ({score_thresh}): {selected_boxes.shape[0]}")
 
             # クラス名マッピングの確認（0-based / 1-based の両方を表示）
             cls_names = cfg.CLASS_NAMES
@@ -303,15 +304,15 @@ def main():
             #     ref_scores=selected_scores, ref_labels=selected_labels
             #     )
 
-            # V.draw_scenes(
-            #     points_1=data_dict['points_1'][:, 1:], points_2=points_2_transformed[:, 1:], ref_boxes=selected_boxes,
-            #     ref_scores=selected_scores, ref_labels=selected_labels
-            #     )
-
             V.draw_scenes(
-                points_1=data_dict['points_1'][:, 1:], points_2=data_dict['points_2'][:, 1:], ref_boxes=selected_boxes,
+                points_1=data_dict['points_1'][:, 1:], points_2=points_2_transformed[:, 1:], ref_boxes=selected_boxes,
                 ref_scores=selected_scores, ref_labels=selected_labels
                 )
+
+            # V.draw_scenes(
+            #     points_1=data_dict['points_1'][:, 1:], points_2=data_dict['points_2'][:, 1:], ref_boxes=selected_boxes,
+            #     ref_scores=selected_scores, ref_labels=selected_labels
+            #     )
 
             # V.draw_scenes(
             #     points=data_dict['points_1'][:, 1:], ref_boxes=selected_boxes,

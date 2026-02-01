@@ -161,7 +161,8 @@ def main():
         try:
             with open(server_time_csv, mode='w', newline='') as file:
                 writer = csv.writer(file)
-                writer.writerow(["シーン処理時間[ms]", "デシリアライズ時間(points_1)[ms]", "デシリアライズ時間(points_2)[ms]", "サーバモデル処理時間[ms]", "同期終了時刻"])
+                # writer.writerow(["シーン処理時間[ms]", "デシリアライズ時間(points_1)[ms]", "デシリアライズ時間(points_2)[ms]", "サーバモデル処理時間[ms]", "復元処理時間[ms]", "統合処理時間[ms]", "同期終了時刻[Unix epoch]"])
+                writer.writerow(["シーン処理時間[ms]", "デシリアライズ時間(points_1)[ms]", "デシリアライズ時間(points_2)[ms]", "サーバモデル処理時間[ms]", "統合処理時間[ms]", "同期終了時刻[Unix epoch]"])
         except Exception:
             pass
 
@@ -183,7 +184,8 @@ def main():
         port = 50000
         while True:
             try:
-                server_socket.bind(("localhost", port))
+                # server_socket.bind(("localhost", port))
+                server_socket.bind(("0.0.0.0", port))
                 print(f"サーバーのポート番号：{port}")
                 break
             except OSError:
@@ -235,13 +237,17 @@ def main():
             server_end_time = time.perf_counter()
             synchrone_end_time = time.time()
 
-            server_start_time, end_all_deserialize_time = server_time_list
+            # server_start_time, end_all_deserialize_time, decompression_end_time, integration_end_time = server_time_list
+            server_start_time, end_all_deserialize_time, integration_end_time = server_time_list
 
             # 各種時間を計算(ms)
             server_scene_elapsed_time = (server_end_time - server_start_time) * 1000.0
             deserealize_1_elapsed_time = per_edge_info.get('x_conv1_points_1', {}).get('deserialize_time_ms', 0)
             deserealize_2_elapsed_time = per_edge_info.get('x_conv1_points_2', {}).get('deserialize_time_ms', 0)
             server_model_elapsed_time = (server_end_time - end_all_deserialize_time) * 1000.0
+            # decompression_elapsed_time = (decompression_end_time - end_all_deserialize_time) * 1000.0
+            # integration_elapsed_time = (integration_end_time - decompression_end_time) * 1000.0
+            integration_elapsed_time = (integration_end_time - end_all_deserialize_time) * 1000.0
 
             # データサイズ取得
             data_size_1 = per_edge_info.get('x_conv1_points_1', {}).get('data_size', 0)
@@ -257,12 +263,15 @@ def main():
             try:
                 with open(server_time_csv, mode="a", newline="") as file:
                     writer = csv.writer(file)
-                    writer.writerow([server_scene_elapsed_time, deserealize_1_elapsed_time, deserealize_2_elapsed_time, server_model_elapsed_time, synchrone_end_time])
+                    # writer.writerow([server_scene_elapsed_time, deserealize_1_elapsed_time, deserealize_2_elapsed_time, server_model_elapsed_time, decompression_elapsed_time, integration_elapsed_time, synchrone_end_time])
+                    writer.writerow([server_scene_elapsed_time, deserealize_1_elapsed_time, deserealize_2_elapsed_time, server_model_elapsed_time, integration_elapsed_time, synchrone_end_time])
             except Exception:
                 pass
 
             # ターミナル出力（タイミング）
-            print(f"[TIMING-SERVER] scene_ms={server_scene_elapsed_time} deserialize1_ms={deserealize_1_elapsed_time} deserialize2_ms={deserealize_2_elapsed_time} post_deserialize_to_end_ms={post_deserialize_to_end_ms_1} server_model_ms={server_model_elapsed_time}")
+            # print(f"[TIMING-SERVER] scene_ms={server_scene_elapsed_time} deserialize1_ms={deserealize_1_elapsed_time} deserialize2_ms={deserealize_2_elapsed_time} post_deserialize_to_end_ms={post_deserialize_to_end_ms_1} server_model_ms={server_model_elapsed_time} decompression_ms={decompression_elapsed_time} integration_ms={integration_elapsed_time} sync_end_time={synchrone_end_time}")
+            print(f"[TIMING-SERVER] scene_ms={server_scene_elapsed_time} deserialize1_ms={deserealize_1_elapsed_time} deserialize2_ms={deserealize_2_elapsed_time} post_deserialize_to_end_ms={post_deserialize_to_end_ms_1} server_model_ms={server_model_elapsed_time} integration_ms={integration_elapsed_time} sync_end_time={synchrone_end_time}")
+
             # 日本語でわかりやすく出力
             try:
                 print(f"サーバ: シーン処理時間: {server_scene_elapsed_time} ms")
@@ -270,6 +279,8 @@ def main():
                 print(f"サーバ: デシリアライズ時間 (points_2): {deserealize_2_elapsed_time} ms")
                 print(f"サーバ: モデル処理時間 (デシリアライズ完了後〜終了): {server_model_elapsed_time} ms")
                 print(f"サーバ: デシリアライズ完了→終了時間: {post_deserialize_to_end_ms_1} ms")
+                # print(f"サーバ: 復元処理時間: {decompression_elapsed_time} ms")
+                print(f"サーバ: 統合処理時間: {integration_elapsed_time} ms")
                 print(f"サーバ: 同期終了時刻 (Unix epoch): {synchrone_end_time}")
                 print(f"サーバ: 中間データサイズ(points_1): {data_size_1} byte")
                 print(f"サーバ: 中間データサイズ(points_2): {data_size_2} byte")
