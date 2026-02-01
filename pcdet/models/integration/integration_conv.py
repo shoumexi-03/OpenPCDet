@@ -15,14 +15,25 @@ class Integration_Conv(nn.Module):
         self.num_point_features = num_point_features
         print(f'num_point_features: {num_point_features}')
 
+        C = 16
+
+        # self.merge_conv = spconv.SubMConv3d(
+        #     in_channels=2 * num_point_features['points_1'],  # 2倍に増えた特徴次元
+        #     out_channels=num_point_features['points_1'],     # 元の特徴次元に戻す
+        #     kernel_size=model_cfg.KERNEL_SIZE,   # カーネルサイズ
+        #     padding=model_cfg.PADDING,           # パディング
+        #     bias=False,
+        #     indice_key="subm_merge"
+        # )
         self.merge_conv = spconv.SubMConv3d(
-            in_channels=2 * num_point_features['points_1'],  # 2倍に増えた特徴次元
-            out_channels=num_point_features['points_1'],     # 元の特徴次元に戻す
+            in_channels=2 * C,  # 2倍に増えた特徴次元
+            out_channels=C,     # 元の特徴次元に戻す
             kernel_size=model_cfg.KERNEL_SIZE,   # カーネルサイズ
             padding=model_cfg.PADDING,           # パディング
             bias=False,
             indice_key="subm_merge"
         )
+
 
     def forward(self, batch_dict, **kwargs):
         # num_points_featuresが一致しているか確認
