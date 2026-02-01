@@ -833,6 +833,10 @@ class CustomDataset(DatasetTemplate):
         # 点群ペアを取得
         points_1 = self.get_lidar(sample_idx, True, subdir='-1')  # サブディレクトリ -1
         points_2 = self.get_lidar(sample_idx, True, subdir='-2')  # サブディレクトリ -2
+
+        # グローバルフラグが True のとき、points_2 を 1点のダミー点群に置き換える
+        if USE_TRANSFORM_FOR_POINTS2:
+            points_2 = np.array([[0.0, 0.0, 0.0, 0.0]], dtype=np.float32)
         
         input_dict['points_1'] = points_1
         input_dict['points_2'] = points_2
