@@ -92,7 +92,8 @@ def draw_scenes(points_1, points_2, gt_boxes=None, ref_boxes=None, ref_labels=No
         vis = draw_box(vis, gt_boxes, (0, 0, 1))
 
     if ref_boxes is not None:
-        vis = draw_box(vis, ref_boxes, (0, 1, 0), ref_labels, ref_scores)
+        # vis = draw_box(vis, ref_boxes, color=(1, 0.5, 0), labels=ref_labels, scores=ref_scores)
+        vis = draw_box(vis, ref_boxes, color=(0, 0, 1), labels=ref_labels, scores=ref_scores)
 
     vis.run()
     vis.destroy_window()
@@ -139,7 +140,8 @@ def draw_scenes_with_labels(points, gt_boxes=None, ref_boxes=None, ref_labels=No
 
     # Refボックスを描画 (緑色)
     if ref_boxes is not None:
-        vis = draw_box(vis, ref_boxes, color=(0, 1, 0), labels=ref_labels, scores=ref_scores)  # 緑色
+        # vis = draw_box(vis, ref_boxes, color=(1, 0.5, 0), labels=ref_labels, scores=ref_scores)  # 見やすいオレンジ色
+        vis = draw_box(vis, ref_boxes, color=(0, 0, 1), labels=ref_labels, scores=ref_scores)  # 緑色
 
     # 描画を実行
     vis.run()
