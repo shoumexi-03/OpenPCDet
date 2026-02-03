@@ -4,6 +4,8 @@ import numpy as np
 import msgpack
 import zlib
 import torch
+import struct
+from concurrent.futures import ThreadPoolExecutor
 
 from ...utils.spconv_utils import replace_feature, spconv
 
@@ -217,27 +219,38 @@ class VoxelRCNN_Multi_Edge(Detector3DTemplate):
             shape=np.array(send_data.spatial_shape).astype(np.int32).tolist(),
             batch_size=send_data.batch_size
         ).SerializeToString()
-        zlib_pb_data = zlib.compress(pb_data) # zlib圧縮
+        # zlib_pb_data = zlib.compress(pb_data) # zlib圧縮
 
         send_prepare_end_time = time.perf_counter() # 送信準備終了時刻
         # print("Finish serialize")
 
         # print(client_socket.getpeername())
         # print(f"pb_data size: {len(pb_data)}") # zlib圧縮でない場合
-        print(f"zlib size: {len(zlib_pb_data)}") # zlib圧縮の場合
+        # print(f"zlib size: {len(zlib_pb_data)}") # zlib圧縮の場合
 
-        # サーバにデータを送信
-        total_chunks = (len(zlib_pb_data) + chunk_size - 1) // chunk_size
-        # num_chunk = int(total_chunks / chunk_size) + 1
-        # print(f"total_chunks: {total_chunks}")
-        # for chunk_index in range(num_chunk):
+        # # サーバにデータを送信
+        # total_chunks = (len(zlib_pb_data) + chunk_size - 1) // chunk_size
+        # # num_chunk = int(total_chunks / chunk_size) + 1
+        # # print(f"total_chunks: {total_chunks}")
+        # # for chunk_index in range(num_chunk):
+        # for chunk_index in range(total_chunks):
+        #     start = chunk_index * chunk_size
+        #     end = (chunk_index + 1) * chunk_size
+        #     chunk_data = zlib_pb_data[start:end]
+        #     # print(f"chunk_index: {chunk_index}, chunk_size: {len(chunk_data)}")
+        #     client_socket.send(chunk_data)
+        # client_socket.send(b"END_OF_DATA")
+
+        # 長さプレフィックス送信（8バイト big-endian） + チャンク送信
+        total_len = len(pb_data)
+        # 送信開始時刻はシリアライズ終了と同一に扱う
+        client_socket.sendall(struct.pack('!Q', total_len))
+        total_chunks = (total_len + chunk_size - 1) // chunk_size
         for chunk_index in range(total_chunks):
             start = chunk_index * chunk_size
             end = (chunk_index + 1) * chunk_size
-            chunk_data = zlib_pb_data[start:end]
-            # print(f"chunk_index: {chunk_index}, chunk_size: {len(chunk_data)}")
-            client_socket.send(chunk_data)
-        client_socket.send(b"END_OF_DATA")
+            chunk_data = pb_data[start:end]
+            client_socket.sendall(chunk_data)
 
         send_end_time = time.perf_counter() # エッジ処理終了時刻
         # print("Finish send")
@@ -269,48 +282,179 @@ class VoxelRCNN_Multi_Server(Detector3DTemplate):
     def __init__(self, model_cfg, num_class, dataset):
         super().__init__(model_cfg=model_cfg, num_class=num_class, dataset=dataset)
         self.module_list = self.build_networks()
+        # Executor for parallel receive+parse per connection (low-overhead threads)
+        self._recv_executor = ThreadPoolExecutor(max_workers=2)
+    def _recv_exact(self, conn, n):
+        buf = b''
+        while len(buf) < n:
+            chunk = conn.recv(n - len(buf))
+            if not chunk:
+                raise ConnectionError('connection closed')
+            buf += chunk
+        return buf
 
-    def forward(self, events, received_data, data_lock):
-        # print("VoxelRCNN_Multi_Server")
+    def _recv_full_message(self, conn):
+        try:
+            len_bytes = self._recv_exact(conn, 8)
+        except ConnectionError:
+            return b''
+        total_len = struct.unpack('!Q', len_bytes)[0]
+        if total_len == 0:
+            return b''
+        try:
+            return self._recv_exact(conn, total_len)
+        except ConnectionError:
+            return b''
 
-        # 各クライアントに開始を通知
-        time.sleep(1)
-        events['start'].set()
+    def _recv_and_parse(self, conn):
+        pb_bytes = self._recv_full_message(conn)
+
+        meta = {}
+        meta['data_size'] = len(pb_bytes)
+        meta['chunks'] = (meta['data_size'] + chunk_size - 1) // chunk_size if meta['data_size'] > 0 else 0
+
+        parse_start = time.perf_counter()
+        received_proto = SparseConvTensorProto()
+        try:
+            received_proto.ParseFromString(pb_bytes)
+        except Exception:
+            features_np = np.zeros((0, 1), dtype=np.float32)
+            indices_np = np.zeros((0, 4), dtype=np.int32)
+            spatial_shape = np.array([1, 1, 1], dtype=np.int32)
+            batch_size = 1
+            features_bytes = 0
+            indices_bytes = 0
+        else:
+            features_np = np.frombuffer(received_proto.features, dtype=np.float32) if received_proto.features else np.zeros((0,), dtype=np.float32)
+            indices_np = np.frombuffer(received_proto.indices, dtype=np.int32) if received_proto.indices else np.zeros((0,), dtype=np.int32)
+            idx_cols = 4
+            if indices_np.size > 0:
+                try:
+                    indices_np = indices_np.reshape(-1, idx_cols)
+                except Exception:
+                    indices_np = indices_np.reshape(-1, idx_cols) if indices_np.size > 0 else np.zeros((0, idx_cols), dtype=np.int32)
+            else:
+                indices_np = np.zeros((0, idx_cols), dtype=np.int32)
+
+            num_points = indices_np.shape[0]
+            if num_points > 0 and features_np.size % num_points == 0 and num_points > 0:
+                feat_cols = features_np.size // num_points
+                try:
+                    features_np = features_np.reshape(-1, feat_cols)
+                except Exception:
+                    features_np = features_np.reshape(-1, 1) if features_np.size > 0 else np.zeros((0,1), dtype=np.float32)
+            else:
+                features_np = features_np.reshape(-1, 1) if features_np.size > 0 else np.zeros((0,1), dtype=np.float32)
+
+            spatial_shape = np.array(received_proto.shape, dtype=np.int32) if len(received_proto.shape) > 0 else np.array([], dtype=np.int32)
+            batch_size = int(received_proto.batch_size) if received_proto.batch_size != 0 else 1
+
+            features_bytes = len(received_proto.features) if received_proto.features else 0
+            indices_bytes = len(received_proto.indices) if received_proto.indices else 0
+
+        try:
+            needs_infer = (spatial_shape is None) or (hasattr(spatial_shape, 'size') and spatial_shape.size == 0) or (len(spatial_shape) != 3)
+        except Exception:
+            needs_infer = True
+
+        if needs_infer:
+            try:
+                if isinstance(indices_np, np.ndarray) and indices_np.size > 0 and indices_np.ndim == 2 and indices_np.shape[1] >= 4:
+                    coords = indices_np[:, 1:4]
+                    max_coords = coords.max(axis=0)
+                    spatial_shape = (max_coords + 1).astype(np.int32)
+                else:
+                    spatial_shape = np.array([1, 1, 1], dtype=np.int32)
+            except Exception:
+                spatial_shape = np.array([1, 1, 1], dtype=np.int32)
+
+        device = torch.device('cuda') if torch.cuda.is_available() else torch.device('cpu')
+        try:
+            features_t = torch.tensor(features_np, device=device)
+        except Exception:
+            features_t = torch.tensor(np.zeros((0,1), dtype=np.float32), device=device)
+        try:
+            indices_t = torch.tensor(indices_np, device=device)
+        except Exception:
+            indices_t = torch.tensor(np.zeros((0,4), dtype=np.int32), device=device)
+
+        if features_t.dim() == 1:
+            features_t = features_t.unsqueeze(1)
+
+        reconstructed = spconv.SparseConvTensor(features_t, indices_t, spatial_shape, batch_size)
+
+        parse_end = time.perf_counter()
+        meta['deserialize_time_ms'] = (parse_end - parse_start) * 1000.0
+        meta['features_bytes'] = int(features_bytes) if 'features_bytes' in locals() else 0
+        meta['indices_bytes'] = int(indices_bytes) if 'indices_bytes' in locals() else 0
+        meta['other_bytes'] = max(0, meta['data_size'] - (meta.get('features_bytes', 0) + meta.get('indices_bytes', 0)))
+        try:
+            recv_feat_shape = tuple(features_t.size())
+        except Exception:
+            recv_feat_shape = (0, 0)
+        try:
+            indices_shape = tuple(indices_t.size())
+        except Exception:
+            indices_shape = (0, 0)
+
+        meta['recv_features_shape'] = list(recv_feat_shape)
+        meta['indices_shape'] = list(indices_shape)
+        try:
+            meta['inferred_spatial_shape'] = spatial_shape.tolist() if hasattr(spatial_shape, 'tolist') else list(spatial_shape)
+        except Exception:
+            meta['inferred_spatial_shape'] = []
+
+        return reconstructed, meta
+
+    def forward(self, conn1, conn2):
+        """
+        サーバ側 forward: accept 渡し済みのソケット conn1, conn2 を用いて受信→パース→処理→応答を行う
+        """
         server_start_time = time.perf_counter()
-        
-        events['processing'].wait()
 
-        with data_lock:
-            batch_dict = {
-                "x_conv1_points_1": received_data[0],
-                "x_conv1_points_2": received_data[1],
-                "batch_size": 1
-            }
+        # 並列に受信＋パースを実行
+        fut1 = self._recv_executor.submit(self._recv_and_parse, conn1)
+        fut2 = self._recv_executor.submit(self._recv_and_parse, conn2)
+
+        recon1, meta1 = fut1.result()
+        recon2, meta2 = fut2.result()
 
         end_all_deserialize_time = time.perf_counter()
-        # print("Finish deserialize")
 
-        # print(batch_dict)
-        for cur_module in self.module_list:
+        batch_dict = {
+            "x_conv1_points_1": recon1,
+            "x_conv1_points_2": recon2,
+            "batch_size": 1
+        }
+        per_edge_info = {
+            'x_conv1_points_1': meta1,
+            'x_conv1_points_2': meta2
+        }
+
+        integraion_end_time = 0.0
+
+        for i, cur_module in enumerate(self.module_list):
             batch_dict = cur_module(batch_dict)
+            if i == 0:
+                integraion_end_time = time.perf_counter()
 
-        # for i, cur_module in enumerate(self.module_list):
-        #     if i < 2:
-        #         batch_dict = cur_module(batch_dict)
-        #     else:
-        #         break
+        # 処理完了通知
+        try:
+            conn1.sendall(b"E")
+        except Exception:
+            pass
+        try:
+            conn2.sendall(b"E")
+        except Exception:
+            pass
 
         if self.training:
             loss, tb_dict, disp_dict = self.get_training_loss()
-
-            ret_dict = {
-                'loss': loss
-            }
+            ret_dict = {'loss': loss}
             return ret_dict, tb_dict, disp_dict
         else:
             pred_dicts, recall_dicts = self.post_processing(batch_dict)
-            # return pred_dicts, recall_dicts
-            return pred_dicts, recall_dicts, [server_start_time, end_all_deserialize_time]
+            return pred_dicts, recall_dicts, per_edge_info, [server_start_time, end_all_deserialize_time, integraion_end_time]
 
     def get_training_loss(self):
         disp_dict = {}

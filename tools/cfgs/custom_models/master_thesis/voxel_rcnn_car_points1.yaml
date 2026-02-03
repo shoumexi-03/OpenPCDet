@@ -41,8 +41,7 @@ MODEL:
     NAME: VoxelRCNN
 
     VFE:
-        NAME: MeanVFE_Only
-        INPUT_INDEX: points_1
+        NAME: MeanVFE
 
     BACKBONE_3D:
         NAME: VoxelBackBone8x

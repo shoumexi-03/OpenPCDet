@@ -54,12 +54,12 @@ class DemoDataset(DatasetTemplate):
 
     def __getitem__(self, index):
         if self.ext == '.bin':
-            # points = np.fromfile(self.sample_file_list[index], dtype=np.float32).reshape(-1, 4)
+            points = np.fromfile(self.sample_file_list[index], dtype=np.float32).reshape(-1, 4)
             # print(f"points_1: {self.sample_file_list[index]}")
-            points_1 = np.fromfile(self.sample_file_list[index], dtype=np.float32).reshape(-1, 4)
+            # points_1 = np.fromfile(self.sample_file_list[index], dtype=np.float32).reshape(-1, 4)
             # self.sample_file_list[index]の「-1」を「-2」に変更
             # print(f"points_2: {Path(str(self.sample_file_list[index]).replace('-1', '-2'))}")
-            points_2 = np.fromfile(Path(str(self.sample_file_list[index]).replace("-1", "-2")), dtype=np.float32).reshape(-1, 4)
+            # points_2 = np.fromfile(Path(str(self.sample_file_list[index]).replace("-1", "-2")), dtype=np.float32).reshape(-1, 4)
             # print(f"points_1 shape: {points_1.shape}")
             # print(f"points_2 shape: {points_2.shape}")
         elif self.ext == '.npy':
@@ -68,9 +68,9 @@ class DemoDataset(DatasetTemplate):
             raise NotImplementedError
 
         input_dict = {
-            # 'points': points,
-            'points_1': points_1,
-            'points_2': points_2,
+            'points': points,
+            # 'points_1': points_1,
+            # 'points_2': points_2,
             'frame_id': index,
             # 'raw_points_1': points_1,
             # 'raw_points_2': points_2,
@@ -269,28 +269,28 @@ def main():
             #     print(f"Label: {selected_labels[i]}")
             #     print("---------------")
 
-            transform_matrix = np.array([
-                [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
-                [-6.28552900e-01, -7.75314141e-01,  6.10074928e-02,  7.68650390e+00],
-                [ 5.11275041e-02,  3.71212911e-02,  9.97927931e-01, -6.12326037e-01],
-                [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,  1.00000000e+00]
-            ])
+            # transform_matrix = np.array([
+            #     [-7.76033938e-01,  6.30395445e-01,  1.62980686e-02,  3.70604252e+01],
+            #     [-6.28552900e-01, -7.75314141e-01,  6.10074928e-02,  7.68650390e+00],
+            #     [ 5.11275041e-02,  3.71212911e-02,  9.97927931e-01, -6.12326037e-01],
+            #     [ 0.00000000e+00,  0.00000000e+00,  0.00000000e+00,  1.00000000e+00]
+            # ])
 
-            # points_2 を box3d_lidar の座標系に変換
-            points_2 = data_dict['points_2'].cpu().numpy()
-            # points_2 = data_dict['raw_points_2'].cpu().numpy().squeeze(0)
-            # print(f"points_2 shape: {points_2.shape}")
-            points_2_batch_id = points_2[:, 0]
-            if points_2.shape[1] > 4:
-                points_2_features = points_2[:, 4:].astype(np.float32) # Extract features
-            else:
-                points_2_features = None
-            points_2_hom = np.hstack((points_2[:, 1:4], np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
-            # points_2_transformed = (transform_matrix @ points_2_hom.T).T[:, :3].astype(np.float32)  # Apply transformation
-            points_2_transformed = np.dot(transform_matrix, points_2_hom.T).T[:, :3].astype(np.float32)
-            points_2_transformed = np.hstack((points_2_batch_id[:, None], points_2_transformed))
-            if points_2_features is not None:
-                points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
+            # # points_2 を box3d_lidar の座標系に変換
+            # points_2 = data_dict['points_2'].cpu().numpy()
+            # # points_2 = data_dict['raw_points_2'].cpu().numpy().squeeze(0)
+            # # print(f"points_2 shape: {points_2.shape}")
+            # points_2_batch_id = points_2[:, 0]
+            # if points_2.shape[1] > 4:
+            #     points_2_features = points_2[:, 4:].astype(np.float32) # Extract features
+            # else:
+            #     points_2_features = None
+            # points_2_hom = np.hstack((points_2[:, 1:4], np.ones((points_2.shape[0], 1))))  # Convert to homogeneous coordinates
+            # # points_2_transformed = (transform_matrix @ points_2_hom.T).T[:, :3].astype(np.float32)  # Apply transformation
+            # points_2_transformed = np.dot(transform_matrix, points_2_hom.T).T[:, :3].astype(np.float32)
+            # points_2_transformed = np.hstack((points_2_batch_id[:, None], points_2_transformed))
+            # if points_2_features is not None:
+            #     points_2_transformed = np.hstack((points_2_transformed, points_2_features))  # Concatenate features
 
             # points_1 と points_2_transformed を結合
             # points = np.vstack((data_dict['points_1'].cpu().numpy(), points_2_transformed))
@@ -308,8 +308,11 @@ def main():
             #     ref_scores=selected_scores, ref_labels=selected_labels
             #     )
 
+            # ダミー点群を用意
+            dummy = np.zeros((1, 4), dtype=np.float32)
+
             V.draw_scenes(
-                points_1=data_dict['points_1'][:, 1:], points_2=data_dict['points_2'][:, 1:], ref_boxes=selected_boxes,
+                points_1=data_dict['points'][:, 1:], points_2=dummy, ref_boxes=selected_boxes,
                 ref_scores=selected_scores, ref_labels=selected_labels
                 )
 
