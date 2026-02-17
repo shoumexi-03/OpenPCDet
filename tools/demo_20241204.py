@@ -311,8 +311,13 @@ def main():
             # ダミー点群を用意
             dummy = np.zeros((1, 4), dtype=np.float32)
 
+            # V.draw_scenes(
+            #     points_1=data_dict['points'][:, 1:], points_2=dummy, ref_boxes=selected_boxes,
+            #     ref_scores=selected_scores, ref_labels=selected_labels
+            #     )
+
             V.draw_scenes(
-                points_1=data_dict['points'][:, 1:], points_2=dummy, ref_boxes=selected_boxes,
+                points_1=dummy, points_2=data_dict['points'][:, 1:], ref_boxes=selected_boxes,
                 ref_scores=selected_scores, ref_labels=selected_labels
                 )
 
