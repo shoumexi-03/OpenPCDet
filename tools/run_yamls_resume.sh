@@ -18,7 +18,8 @@ cd "$BASE_DIR"
 DEFAULT_BATCH=8 #16
 DEFAULT_WORKERS=1
 DEFAULT_EPOCHS=80 #100
-DEFAULT_SEED=1
+DEFAULT_SEED=4
+DEFAULT_MAX_CKPT_SAVE_NUM=5
 # Ensure Python's hash seed is set before launching python processes.
 # If the user already exported PYTHONHASHSEED externally, keep it; otherwise set to DEFAULT_SEED.
 export PYTHONHASHSEED=${PYTHONHASHSEED:-$DEFAULT_SEED}
@@ -34,7 +35,7 @@ for cfg in "$@"; do
     exit 2
   fi
 
-  CMD=(python train.py --cfg_file "$cfg" --batch_size $DEFAULT_BATCH --workers $DEFAULT_WORKERS --epochs $DEFAULT_EPOCHS --fix_random_seed --seed $DEFAULT_SEED)
+  CMD=(python train.py --cfg_file "$cfg" --batch_size $DEFAULT_BATCH --workers $DEFAULT_WORKERS --epochs $DEFAULT_EPOCHS --fix_random_seed --seed $DEFAULT_SEED --max_ckpt_save_num $DEFAULT_MAX_CKPT_SAVE_NUM)
   echo "Command: ${CMD[*]} (seed=$DEFAULT_SEED)"
 
   attempt=1

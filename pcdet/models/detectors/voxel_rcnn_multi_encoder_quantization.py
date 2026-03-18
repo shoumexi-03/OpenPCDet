@@ -31,497 +31,497 @@ class VoxelRCNN_Multi_Encoder_Quantization(Detector3DTemplate):
         self._last_data_size_info = None
 
     def forward(self, batch_dict):
-        # for i, cur_module in enumerate(self.module_list):
-        #     batch_dict = cur_module(batch_dict)
-
-        # 最初の5つのモジュールを実行（エッジ側処理を模擬）
         for i, cur_module in enumerate(self.module_list):
-            if i < 5:
-                batch_dict = cur_module(batch_dict)
-            else:
-                break
+            batch_dict = cur_module(batch_dict)
 
-        # 送信可能なキーをすべて集める（複数エッジ対応）
-        present_keys = [k for k in key_candidates if k in batch_dict]
-        if not present_keys:
-            # 送信するデータがなければ通常のパイプラインを継続
-            for cur_module in self.module_list[5:]:
-                batch_dict = cur_module(batch_dict)
-        else:
-            # 各エッジ（キー）ごとにシリアライズ→模擬送信→受信復元を行う
-            per_edge_info = {}
-            reconstructed_map = {}
+        # # 最初の5つのモジュールを実行（エッジ側処理を模擬）
+        # for i, cur_module in enumerate(self.module_list):
+        #     if i < 5:
+        #         batch_dict = cur_module(batch_dict)
+        #     else:
+        #         break
 
-            for key in present_keys:
-                send_data = batch_dict[key]
+        # # 送信可能なキーをすべて集める（複数エッジ対応）
+        # present_keys = [k for k in key_candidates if k in batch_dict]
+        # if not present_keys:
+        #     # 送信するデータがなければ通常のパイプラインを継続
+        #     for cur_module in self.module_list[5:]:
+        #         batch_dict = cur_module(batch_dict)
+        # else:
+        #     # 各エッジ（キー）ごとにシリアライズ→模擬送信→受信復元を行う
+        #     per_edge_info = {}
+        #     reconstructed_map = {}
+
+        #     for key in present_keys:
+        #         send_data = batch_dict[key]
 
 
-                #featuresのshape
-                try:
-                    if isinstance(send_data, dict):
-                        fs = send_data.get('features_shape', None)
-                        print(f"[DEBUG-SHAPE] features_shape (dict): {fs}")
-                    else:
-                        f = getattr(send_data, 'features', None)
-                        if f is None:
-                            print("[DEBUG-SHAPE] features: None")
-                        else:
-                            shape = getattr(f, 'shape', None)
-                            if shape is None:
-                                try:
-                                    shape = f.cpu().numpy().shape
-                                except Exception:
-                                    shape = None
-                            print(f"[DEBUG-SHAPE] features shape: {shape}")
-                except Exception as e:
-                    print(f"[DEBUG-SHAPE] 取得エラー: {e}")
+        #         #featuresのshape
+        #         try:
+        #             if isinstance(send_data, dict):
+        #                 fs = send_data.get('features_shape', None)
+        #                 print(f"[DEBUG-SHAPE] features_shape (dict): {fs}")
+        #             else:
+        #                 f = getattr(send_data, 'features', None)
+        #                 if f is None:
+        #                     print("[DEBUG-SHAPE] features: None")
+        #                 else:
+        #                     shape = getattr(f, 'shape', None)
+        #                     if shape is None:
+        #                         try:
+        #                             shape = f.cpu().numpy().shape
+        #                         except Exception:
+        #                             shape = None
+        #                     print(f"[DEBUG-SHAPE] features shape: {shape}")
+        #         except Exception as e:
+        #             print(f"[DEBUG-SHAPE] 取得エラー: {e}")
 
-                # ====== デバッグ出力: send_data の構成を表示 ======
-                if False:
-                    try:
-                        print(f"[DEBUG] キー: {key}")
-                        print(f"[DEBUG] send_data の型: {type(send_data)}")
+        #         # ====== デバッグ出力: send_data の構成を表示 ======
+        #         if False:
+        #             try:
+        #                 print(f"[DEBUG] キー: {key}")
+        #                 print(f"[DEBUG] send_data の型: {type(send_data)}")
 
-                        # dict として渡される場合の詳細表示
-                        if isinstance(send_data, dict):
-                            try:
-                                keys = list(send_data.keys())
-                                print(f"[DEBUG] send_data keys: {keys}")
-                                for subk, subv in send_data.items():
-                                    print(f"[DEBUG]  - key: {subk}  type: {type(subv)}")
-                                    # torch.Tensor
-                                    if isinstance(subv, torch.Tensor):
-                                        try:
-                                            print(f"    shape: {getattr(subv, 'shape', None)}")
-                                            print(f"    dtype: {getattr(subv, 'dtype', None)}")
-                                            print(f"    device: {getattr(subv, 'device', None)}")
-                                            try:
-                                                nbytes = subv.cpu().numpy().nbytes
-                                                print(f"    nbytes (est): {nbytes}")
-                                            except Exception:
-                                                pass
-                                            try:
-                                                sample = subv.cpu().numpy().ravel()[:12]
-                                                print(f"    sample (first up to 12 elems): {sample}")
-                                            except Exception:
-                                                pass
-                                        except Exception as e:
-                                            print(f"    tensor 読み取りエラー: {e}")
-                                    # numpy array
-                                    elif isinstance(subv, np.ndarray):
-                                        try:
-                                            print(f"    shape: {getattr(subv, 'shape', None)}")
-                                            print(f"    dtype: {getattr(subv, 'dtype', None)}")
-                                            try:
-                                                print(f"    nbytes: {subv.nbytes}")
-                                            except Exception:
-                                                pass
-                                            try:
-                                                sample = subv.ravel()[:12]
-                                                print(f"    sample (first up to 12 elems): {sample}")
-                                            except Exception:
-                                                pass
-                                        except Exception as e:
-                                            print(f"    numpy 読み取りエラー: {e}")
-                                    # bytes-like
-                                    elif isinstance(subv, (bytes, bytearray)):
-                                        try:
-                                            print(f"    bytes length: {len(subv)}")
-                                            preview = subv[:64]
-                                            print(f"    bytes preview (hex, first 64 bytes): {preview.hex()}")
-                                        except Exception as e:
-                                            print(f"    bytes 読み取りエラー: {e}")
-                                    # simple scalar
-                                    elif isinstance(subv, (int, float, str, bool)):
-                                        print(f"    value: {subv}")
-                                    else:
-                                        # その他のオブジェクトは repr の先頭を表示
-                                        try:
-                                            r = repr(subv)
-                                            print(f"    repr (truncated): {r[:200]}")
-                                        except Exception:
-                                            pass
-                            except Exception as e:
-                                print(f"[DEBUG] send_data dict の内部出力で例外: {e}")
+        #                 # dict として渡される場合の詳細表示
+        #                 if isinstance(send_data, dict):
+        #                     try:
+        #                         keys = list(send_data.keys())
+        #                         print(f"[DEBUG] send_data keys: {keys}")
+        #                         for subk, subv in send_data.items():
+        #                             print(f"[DEBUG]  - key: {subk}  type: {type(subv)}")
+        #                             # torch.Tensor
+        #                             if isinstance(subv, torch.Tensor):
+        #                                 try:
+        #                                     print(f"    shape: {getattr(subv, 'shape', None)}")
+        #                                     print(f"    dtype: {getattr(subv, 'dtype', None)}")
+        #                                     print(f"    device: {getattr(subv, 'device', None)}")
+        #                                     try:
+        #                                         nbytes = subv.cpu().numpy().nbytes
+        #                                         print(f"    nbytes (est): {nbytes}")
+        #                                     except Exception:
+        #                                         pass
+        #                                     try:
+        #                                         sample = subv.cpu().numpy().ravel()[:12]
+        #                                         print(f"    sample (first up to 12 elems): {sample}")
+        #                                     except Exception:
+        #                                         pass
+        #                                 except Exception as e:
+        #                                     print(f"    tensor 読み取りエラー: {e}")
+        #                             # numpy array
+        #                             elif isinstance(subv, np.ndarray):
+        #                                 try:
+        #                                     print(f"    shape: {getattr(subv, 'shape', None)}")
+        #                                     print(f"    dtype: {getattr(subv, 'dtype', None)}")
+        #                                     try:
+        #                                         print(f"    nbytes: {subv.nbytes}")
+        #                                     except Exception:
+        #                                         pass
+        #                                     try:
+        #                                         sample = subv.ravel()[:12]
+        #                                         print(f"    sample (first up to 12 elems): {sample}")
+        #                                     except Exception:
+        #                                         pass
+        #                                 except Exception as e:
+        #                                     print(f"    numpy 読み取りエラー: {e}")
+        #                             # bytes-like
+        #                             elif isinstance(subv, (bytes, bytearray)):
+        #                                 try:
+        #                                     print(f"    bytes length: {len(subv)}")
+        #                                     preview = subv[:64]
+        #                                     print(f"    bytes preview (hex, first 64 bytes): {preview.hex()}")
+        #                                 except Exception as e:
+        #                                     print(f"    bytes 読み取りエラー: {e}")
+        #                             # simple scalar
+        #                             elif isinstance(subv, (int, float, str, bool)):
+        #                                 print(f"    value: {subv}")
+        #                             else:
+        #                                 # その他のオブジェクトは repr の先頭を表示
+        #                                 try:
+        #                                     r = repr(subv)
+        #                                     print(f"    repr (truncated): {r[:200]}")
+        #                                 except Exception:
+        #                                     pass
+        #                     except Exception as e:
+        #                         print(f"[DEBUG] send_data dict の内部出力で例外: {e}")
 
-                        # 既存のオブジェクト属性ベースのデバッグ（従来のケース向け）
-                        if not isinstance(send_data, dict):
-                            if hasattr(send_data, 'features'):
-                                f = send_data.features
-                                try:
-                                    print(f"[DEBUG] features shape: {getattr(f, 'shape', None)}")
-                                    print(f"[DEBUG] features dtype: {getattr(f, 'dtype', None)}")
-                                    print(f"[DEBUG] features device: {getattr(f, 'device', None)}")
-                                    # numpy array or torch tensor
-                                    if hasattr(f, 'nbytes'):
-                                        print(f"[DEBUG] features nbytes: {f.nbytes}")
-                                    else:
-                                        try:
-                                            print(f"[DEBUG] features nbytes (est): {f.cpu().numpy().nbytes}")
-                                        except Exception:
-                                            pass
-                                    # サンプル表示（上位3行）
-                                    try:
-                                        sample = f.cpu().numpy()[:3]
-                                        print(f"[DEBUG] features sample (first 3 rows): {sample}")
-                                    except Exception:
-                                        pass
-                                except Exception as e:
-                                    print(f"[DEBUG] features 読み取りエラー: {e}")
+        #                 # 既存のオブジェクト属性ベースのデバッグ（従来のケース向け）
+        #                 if not isinstance(send_data, dict):
+        #                     if hasattr(send_data, 'features'):
+        #                         f = send_data.features
+        #                         try:
+        #                             print(f"[DEBUG] features shape: {getattr(f, 'shape', None)}")
+        #                             print(f"[DEBUG] features dtype: {getattr(f, 'dtype', None)}")
+        #                             print(f"[DEBUG] features device: {getattr(f, 'device', None)}")
+        #                             # numpy array or torch tensor
+        #                             if hasattr(f, 'nbytes'):
+        #                                 print(f"[DEBUG] features nbytes: {f.nbytes}")
+        #                             else:
+        #                                 try:
+        #                                     print(f"[DEBUG] features nbytes (est): {f.cpu().numpy().nbytes}")
+        #                                 except Exception:
+        #                                     pass
+        #                             # サンプル表示（上位3行）
+        #                             try:
+        #                                 sample = f.cpu().numpy()[:3]
+        #                                 print(f"[DEBUG] features sample (first 3 rows): {sample}")
+        #                             except Exception:
+        #                                 pass
+        #                         except Exception as e:
+        #                             print(f"[DEBUG] features 読み取りエラー: {e}")
 
-                            if hasattr(send_data, 'indices'):
-                                idx = send_data.indices
-                                try:
-                                    print(f"[DEBUG] indices shape: {getattr(idx, 'shape', None)}")
-                                    print(f"[DEBUG] indices dtype: {getattr(idx, 'dtype', None)}")
-                                    if hasattr(idx, 'nbytes'):
-                                        print(f"[DEBUG] indices nbytes: {idx.nbytes}")
-                                    else:
-                                        try:
-                                            print(f"[DEBUG] indices nbytes (est): {idx.cpu().numpy().nbytes}")
-                                        except Exception:
-                                            pass
-                                    try:
-                                        sample_idx = idx.cpu().numpy()[:6]
-                                        print(f"[DEBUG] indices sample (first 6 rows): {sample_idx}")
-                                    except Exception:
-                                        pass
-                                except Exception as e:
-                                    print(f"[DEBUG] indices 読み取りエラー: {e}")
+        #                     if hasattr(send_data, 'indices'):
+        #                         idx = send_data.indices
+        #                         try:
+        #                             print(f"[DEBUG] indices shape: {getattr(idx, 'shape', None)}")
+        #                             print(f"[DEBUG] indices dtype: {getattr(idx, 'dtype', None)}")
+        #                             if hasattr(idx, 'nbytes'):
+        #                                 print(f"[DEBUG] indices nbytes: {idx.nbytes}")
+        #                             else:
+        #                                 try:
+        #                                     print(f"[DEBUG] indices nbytes (est): {idx.cpu().numpy().nbytes}")
+        #                                 except Exception:
+        #                                     pass
+        #                             try:
+        #                                 sample_idx = idx.cpu().numpy()[:6]
+        #                                 print(f"[DEBUG] indices sample (first 6 rows): {sample_idx}")
+        #                             except Exception:
+        #                                 pass
+        #                         except Exception as e:
+        #                             print(f"[DEBUG] indices 読み取りエラー: {e}")
 
-                            # spatial_shape, batch_size
-                            try:
-                                print(f"[DEBUG] spatial_shape: {getattr(send_data, 'spatial_shape', None)}")
-                            except Exception:
-                                pass
-                            try:
-                                print(f"[DEBUG] batch_size: {getattr(send_data, 'batch_size', None)}")
-                            except Exception:
-                                pass
+        #                     # spatial_shape, batch_size
+        #                     try:
+        #                         print(f"[DEBUG] spatial_shape: {getattr(send_data, 'spatial_shape', None)}")
+        #                     except Exception:
+        #                         pass
+        #                     try:
+        #                         print(f"[DEBUG] batch_size: {getattr(send_data, 'batch_size', None)}")
+        #                     except Exception:
+        #                         pass
 
-                            # その他の属性一覧（簡易）
-                            try:
-                                attrs = [a for a in dir(send_data) if not a.startswith('__')][:40]
-                                print(f"[DEBUG] send_data attributes (sample): {attrs}")
-                            except Exception:
-                                pass
+        #                     # その他の属性一覧（簡易）
+        #                     try:
+        #                         attrs = [a for a in dir(send_data) if not a.startswith('__')][:40]
+        #                         print(f"[DEBUG] send_data attributes (sample): {attrs}")
+        #                     except Exception:
+        #                         pass
 
-                    except Exception as e:
-                        print(f"[DEBUG] send_data デバッグ出力で例外: {e}")
-                # ====== デバッグ出力 終了 ======
+        #             except Exception as e:
+        #                 print(f"[DEBUG] send_data デバッグ出力で例外: {e}")
+        #         # ====== デバッグ出力 終了 ======
 
-                # シリアライズ計測
-                send_prepare_start_time = time.perf_counter()
+        #         # シリアライズ計測
+        #         send_prepare_start_time = time.perf_counter()
 
-                # dict（圧縮データ）の場合は CompressedSparseConvTensor を使ってシリアライズ
-                if isinstance(send_data, dict):
-                    from .compressed_sparseconv_pb2 import CompressedSparseConvTensor
+        #         # dict（圧縮データ）の場合は CompressedSparseConvTensor を使ってシリアライズ
+        #         if isinstance(send_data, dict):
+        #             from .compressed_sparseconv_pb2 import CompressedSparseConvTensor
 
-                    comp_msg = CompressedSparseConvTensor(
-                        precision=str(send_data.get('precision', '')),
-                        features_int8=send_data.get('features_int8', b''),
-                        features_f16=send_data.get('features_f16', b''),
-                        features_f32=send_data.get('features_f32', b''),
-                        features_shape=list(send_data.get('features_shape', [])),
-                        scale=float(send_data.get('scale', 1.0)) if ('scale' in send_data) else 0.0,
-                        indices=send_data.get('indices', b''),
-                        spatial_shape=list(send_data.get('spatial_shape', [])),
-                        batch_size=int(send_data.get('batch_size', 1))
-                    )
-                    pb_data = comp_msg.SerializeToString()
-                else:
-                    # 既存ケース: spconv.SparseConvTensor オブジェクトを期待
-                    pb_data = SparseConvTensorProto(
-                        features=send_data.features.cpu().numpy().astype(np.float32).tobytes(),
-                        indices=send_data.indices.cpu().numpy().astype(np.int32).tobytes(),
-                        shape=np.array(send_data.spatial_shape).astype(np.int32).tolist(),
-                        batch_size=int(send_data.batch_size)
-                    ).SerializeToString()
+        #             comp_msg = CompressedSparseConvTensor(
+        #                 precision=str(send_data.get('precision', '')),
+        #                 features_int8=send_data.get('features_int8', b''),
+        #                 features_f16=send_data.get('features_f16', b''),
+        #                 features_f32=send_data.get('features_f32', b''),
+        #                 features_shape=list(send_data.get('features_shape', [])),
+        #                 scale=float(send_data.get('scale', 1.0)) if ('scale' in send_data) else 0.0,
+        #                 indices=send_data.get('indices', b''),
+        #                 spatial_shape=list(send_data.get('spatial_shape', [])),
+        #                 batch_size=int(send_data.get('batch_size', 1))
+        #             )
+        #             pb_data = comp_msg.SerializeToString()
+        #         else:
+        #             # 既存ケース: spconv.SparseConvTensor オブジェクトを期待
+        #             pb_data = SparseConvTensorProto(
+        #                 features=send_data.features.cpu().numpy().astype(np.float32).tobytes(),
+        #                 indices=send_data.indices.cpu().numpy().astype(np.int32).tobytes(),
+        #                 shape=np.array(send_data.spatial_shape).astype(np.int32).tolist(),
+        #                 batch_size=int(send_data.batch_size)
+        #             ).SerializeToString()
 
-                send_prepare_end_time = time.perf_counter()
+        #         send_prepare_end_time = time.perf_counter()
 
-                # データサイズ・チャンク数（エッジ側での計測をフラグで制御）
-                if EDGE_MEASURE_DATA_SIZE:
-                    data_size = len(pb_data)
-                    total_chunks = (data_size + chunk_size - 1) // chunk_size
-                else:
-                    data_size = 0
-                    total_chunks = 0
+        #         # データサイズ・チャンク数（エッジ側での計測をフラグで制御）
+        #         if EDGE_MEASURE_DATA_SIZE:
+        #             data_size = len(pb_data)
+        #             total_chunks = (data_size + chunk_size - 1) // chunk_size
+        #         else:
+        #             data_size = 0
+        #             total_chunks = 0
 
-                # 送信データ内訳（features / indices / その他）を計算（フラグ無効なら 0 で埋める）
-                features_bytes = 0
-                indices_bytes = 0
-                other_bytes = 0
-                if EDGE_MEASURE_DATA_SIZE:
-                    try:
-                        if isinstance(send_data, dict):
-                            # dict から直接バイト列長を取得
-                            if send_data.get('features_int8') is not None:
-                                features_bytes = len(send_data.get('features_int8'))
-                            elif send_data.get('features_f16') is not None:
-                                features_bytes = len(send_data.get('features_f16'))
-                            elif send_data.get('features_f32') is not None:
-                                features_bytes = len(send_data.get('features_f32'))
-                            indices_bytes = len(send_data.get('indices', b'')) if send_data.get('indices') is not None else 0
-                            # proto 上のその他部分は差し引きで求める
-                            other_bytes = max(0, data_size - (features_bytes + indices_bytes))
-                        else:
-                            # 非 dict ケース: 元データから推定
-                            try:
-                                feat_bytes = send_data.features.cpu().numpy().astype(np.float32).tobytes()
-                                features_bytes = len(feat_bytes)
-                            except Exception:
-                                features_bytes = 0
-                            try:
-                                idx_bytes = send_data.indices.cpu().numpy().astype(np.int32).tobytes()
-                                indices_bytes = len(idx_bytes)
-                            except Exception:
-                                indices_bytes = 0
-                            other_bytes = max(0, data_size - (features_bytes + indices_bytes))
-                    except Exception:
-                        features_bytes = 0
-                        indices_bytes = 0
-                        other_bytes = data_size
-                else:
-                    features_bytes = 0
-                    indices_bytes = 0
-                    other_bytes = 0
+        #         # 送信データ内訳（features / indices / その他）を計算（フラグ無効なら 0 で埋める）
+        #         features_bytes = 0
+        #         indices_bytes = 0
+        #         other_bytes = 0
+        #         if EDGE_MEASURE_DATA_SIZE:
+        #             try:
+        #                 if isinstance(send_data, dict):
+        #                     # dict から直接バイト列長を取得
+        #                     if send_data.get('features_int8') is not None:
+        #                         features_bytes = len(send_data.get('features_int8'))
+        #                     elif send_data.get('features_f16') is not None:
+        #                         features_bytes = len(send_data.get('features_f16'))
+        #                     elif send_data.get('features_f32') is not None:
+        #                         features_bytes = len(send_data.get('features_f32'))
+        #                     indices_bytes = len(send_data.get('indices', b'')) if send_data.get('indices') is not None else 0
+        #                     # proto 上のその他部分は差し引きで求める
+        #                     other_bytes = max(0, data_size - (features_bytes + indices_bytes))
+        #                 else:
+        #                     # 非 dict ケース: 元データから推定
+        #                     try:
+        #                         feat_bytes = send_data.features.cpu().numpy().astype(np.float32).tobytes()
+        #                         features_bytes = len(feat_bytes)
+        #                     except Exception:
+        #                         features_bytes = 0
+        #                     try:
+        #                         idx_bytes = send_data.indices.cpu().numpy().astype(np.int32).tobytes()
+        #                         indices_bytes = len(idx_bytes)
+        #                     except Exception:
+        #                         indices_bytes = 0
+        #                     other_bytes = max(0, data_size - (features_bytes + indices_bytes))
+        #             except Exception:
+        #                 features_bytes = 0
+        #                 indices_bytes = 0
+        #                 other_bytes = data_size
+        #         else:
+        #             features_bytes = 0
+        #             indices_bytes = 0
+        #             other_bytes = 0
 
-                # --- 追加: エッジ側詳細デバッグ出力（送信前） ---
-                try:
-                    # この分岐は main のローカル実行パス向け。client_socket は存在しないためローカル情報を使う
-                    conn_info = "local_execution"
+        #         # --- 追加: エッジ側詳細デバッグ出力（送信前） ---
+        #         try:
+        #             # この分岐は main のローカル実行パス向け。client_socket は存在しないためローカル情報を使う
+        #             conn_info = "local_execution"
 
-                    # features サンプル取得
-                    feat_sample = []
-                    feat_shape = None
-                    feat_dtype = None
-                    if isinstance(send_data, dict):
-                        try:
-                            if send_data.get('features_f32'):
-                                arr = np.frombuffer(send_data.get('features_f32'), dtype=np.float32)
-                                features_shape = tuple(send_data.get('features_shape')) if send_data.get('features_shape') else None
-                                if features_shape is not None:
-                                    arr = arr.reshape(features_shape)
-                                feat_shape = arr.shape
-                                feat_dtype = 'float32'
-                                feat_sample = arr.ravel()[:min(12, arr.size)].tolist()
-                            elif send_data.get('features_f16'):
-                                arr = np.frombuffer(send_data.get('features_f16'), dtype=np.float16).astype(np.float32)
-                                features_shape = tuple(send_data.get('features_shape')) if send_data.get('features_shape') else None
-                                if features_shape is not None:
-                                    arr = arr.reshape(features_shape)
-                                feat_shape = arr.shape
-                                feat_dtype = 'float16'
-                                feat_sample = arr.ravel()[:min(12, arr.size)].tolist()
-                            elif send_data.get('features_int8'):
-                                q = np.frombuffer(send_data.get('features_int8'), dtype=np.int8).astype(np.float32)
-                                features_shape = tuple(send_data.get('features_shape')) if send_data.get('features_shape') else None
-                                if features_shape is not None:
-                                    q = q.reshape(features_shape)
-                                feat_shape = q.shape
-                                feat_dtype = 'int8'
-                                feat_sample = q.ravel()[:min(12, q.size)].tolist()
-                        except Exception:
-                            pass
-                    else:
-                        try:
-                            f_np = send_data.features.cpu().numpy()
-                            feat_shape = f_np.shape
-                            try:
-                                feat_dtype = str(send_data.features.dtype)
-                            except Exception:
-                                feat_dtype = str(f_np.dtype)
-                            feat_sample = f_np.ravel()[:min(12, f_np.size)].tolist()
-                        except Exception:
-                            pass
+        #             # features サンプル取得
+        #             feat_sample = []
+        #             feat_shape = None
+        #             feat_dtype = None
+        #             if isinstance(send_data, dict):
+        #                 try:
+        #                     if send_data.get('features_f32'):
+        #                         arr = np.frombuffer(send_data.get('features_f32'), dtype=np.float32)
+        #                         features_shape = tuple(send_data.get('features_shape')) if send_data.get('features_shape') else None
+        #                         if features_shape is not None:
+        #                             arr = arr.reshape(features_shape)
+        #                         feat_shape = arr.shape
+        #                         feat_dtype = 'float32'
+        #                         feat_sample = arr.ravel()[:min(12, arr.size)].tolist()
+        #                     elif send_data.get('features_f16'):
+        #                         arr = np.frombuffer(send_data.get('features_f16'), dtype=np.float16).astype(np.float32)
+        #                         features_shape = tuple(send_data.get('features_shape')) if send_data.get('features_shape') else None
+        #                         if features_shape is not None:
+        #                             arr = arr.reshape(features_shape)
+        #                         feat_shape = arr.shape
+        #                         feat_dtype = 'float16'
+        #                         feat_sample = arr.ravel()[:min(12, arr.size)].tolist()
+        #                     elif send_data.get('features_int8'):
+        #                         q = np.frombuffer(send_data.get('features_int8'), dtype=np.int8).astype(np.float32)
+        #                         features_shape = tuple(send_data.get('features_shape')) if send_data.get('features_shape') else None
+        #                         if features_shape is not None:
+        #                             q = q.reshape(features_shape)
+        #                         feat_shape = q.shape
+        #                         feat_dtype = 'int8'
+        #                         feat_sample = q.ravel()[:min(12, q.size)].tolist()
+        #                 except Exception:
+        #                     pass
+        #             else:
+        #                 try:
+        #                     f_np = send_data.features.cpu().numpy()
+        #                     feat_shape = f_np.shape
+        #                     try:
+        #                         feat_dtype = str(send_data.features.dtype)
+        #                     except Exception:
+        #                         feat_dtype = str(f_np.dtype)
+        #                     feat_sample = f_np.ravel()[:min(12, f_np.size)].tolist()
+        #                 except Exception:
+        #                     pass
 
-                    # indices サンプル取得
-                    idx_sample = []
-                    idx_shape = None
-                    if isinstance(send_data, dict):
-                        try:
-                            idx_bytes = send_data.get('indices', b'')
-                            if idx_bytes:
-                                idx_arr = np.frombuffer(idx_bytes, dtype=np.int32)
-                                if idx_arr.size > 0:
-                                    try:
-                                        idx_arr = idx_arr.reshape(-1, 4)
-                                        idx_shape = idx_arr.shape
-                                        idx_sample = idx_arr[:min(6, idx_arr.shape[0]), :].tolist()
-                                    except Exception:
-                                        idx_shape = (idx_arr.size,)
-                                        idx_sample = idx_arr.ravel()[:min(12, idx_arr.size)].tolist()
-                        except Exception:
-                            pass
-                    else:
-                        try:
-                            idx_np = send_data.indices.cpu().numpy()
-                            idx_shape = idx_np.shape
-                            idx_sample = idx_np[:min(6, idx_np.shape[0]), :].tolist()
-                        except Exception:
-                            pass
+        #             # indices サンプル取得
+        #             idx_sample = []
+        #             idx_shape = None
+        #             if isinstance(send_data, dict):
+        #                 try:
+        #                     idx_bytes = send_data.get('indices', b'')
+        #                     if idx_bytes:
+        #                         idx_arr = np.frombuffer(idx_bytes, dtype=np.int32)
+        #                         if idx_arr.size > 0:
+        #                             try:
+        #                                 idx_arr = idx_arr.reshape(-1, 4)
+        #                                 idx_shape = idx_arr.shape
+        #                                 idx_sample = idx_arr[:min(6, idx_arr.shape[0]), :].tolist()
+        #                             except Exception:
+        #                                 idx_shape = (idx_arr.size,)
+        #                                 idx_sample = idx_arr.ravel()[:min(12, idx_arr.size)].tolist()
+        #                 except Exception:
+        #                     pass
+        #             else:
+        #                 try:
+        #                     idx_np = send_data.indices.cpu().numpy()
+        #                     idx_shape = idx_np.shape
+        #                     idx_sample = idx_np[:min(6, idx_np.shape[0]), :].tolist()
+        #                 except Exception:
+        #                     pass
 
-                    try:
-                        sp = send_data.get('spatial_shape') if isinstance(send_data, dict) else getattr(send_data, 'spatial_shape', None)
-                    except Exception:
-                        sp = None
-                    try:
-                        bs = send_data.get('batch_size') if isinstance(send_data, dict) else getattr(send_data, 'batch_size', None)
-                    except Exception:
-                        bs = None
+        #             try:
+        #                 sp = send_data.get('spatial_shape') if isinstance(send_data, dict) else getattr(send_data, 'spatial_shape', None)
+        #             except Exception:
+        #                 sp = None
+        #             try:
+        #                 bs = send_data.get('batch_size') if isinstance(send_data, dict) else getattr(send_data, 'batch_size', None)
+        #             except Exception:
+        #                 bs = None
 
-                    print(f"[DEBUG-SEND] {conn_info} total_len={data_size} chunks={(data_size + chunk_size - 1) // chunk_size if data_size>0 else 0} features_bytes={features_bytes} indices_bytes={indices_bytes} other_bytes={other_bytes}")
-                    print(f"[DEBUG-SEND] features.shape={feat_shape} dtype={feat_dtype} sample={feat_sample}")
-                    print(f"[DEBUG-SEND] indices.shape={idx_shape} sample={idx_sample}")
-                    print(f"[DEBUG-SEND] spatial_shape={sp} batch_size={bs}")
-                except Exception:
-                    pass
-                # --- 追加ここまで ---
+        #             print(f"[DEBUG-SEND] {conn_info} total_len={data_size} chunks={(data_size + chunk_size - 1) // chunk_size if data_size>0 else 0} features_bytes={features_bytes} indices_bytes={indices_bytes} other_bytes={other_bytes}")
+        #             print(f"[DEBUG-SEND] features.shape={feat_shape} dtype={feat_dtype} sample={feat_sample}")
+        #             print(f"[DEBUG-SEND] indices.shape={idx_shape} sample={idx_sample}")
+        #             print(f"[DEBUG-SEND] spatial_shape={sp} batch_size={bs}")
+        #         except Exception:
+        #             pass
+        #         # --- 追加ここまで ---
 
-                # 送信（模擬）計測
-                # シリアライズ終了時刻を送信開始として扱い、計測のズレを防ぐ
-                for chunk_index in range(total_chunks):
-                    start = chunk_index * chunk_size
-                    end = (chunk_index + 1) * chunk_size
-                    _chunk = pb_data[start:end]
-                    # チャンク処理を模擬（no-op）
-                send_end_time = time.perf_counter()
+        #         # 送信（模擬）計測
+        #         # シリアライズ終了時刻を送信開始として扱い、計測のズレを防ぐ
+        #         for chunk_index in range(total_chunks):
+        #             start = chunk_index * chunk_size
+        #             end = (chunk_index + 1) * chunk_size
+        #             _chunk = pb_data[start:end]
+        #             # チャンク処理を模擬（no-op）
+        #         send_end_time = time.perf_counter()
 
-                # サーバ側受信・復元（模擬）計測
-                server_receive_start_time = time.perf_counter()
+        #         # サーバ側受信・復元（模擬）計測
+        #         server_receive_start_time = time.perf_counter()
 
-                # dict 起源のメッセージであれば CompressedSparseConvTensor をパースして復元
-                if isinstance(send_data, dict):
-                    from .compressed_sparseconv_pb2 import CompressedSparseConvTensor
+        #         # dict 起源のメッセージであれば CompressedSparseConvTensor をパースして復元
+        #         if isinstance(send_data, dict):
+        #             from .compressed_sparseconv_pb2 import CompressedSparseConvTensor
 
-                    received_comp = CompressedSparseConvTensor()
-                    received_comp.ParseFromString(pb_data)
+        #             received_comp = CompressedSparseConvTensor()
+        #             received_comp.ParseFromString(pb_data)
 
-                    # features 復元
-                    feat_cols = None
-                    features_np = None
-                    # int8 ケース
-                    if received_comp.features_int8:
-                        q = np.frombuffer(received_comp.features_int8, dtype=np.int8)
-                        features_shape = tuple(received_comp.features_shape) if len(received_comp.features_shape) > 0 else None
-                        if features_shape is not None:
-                            q = q.reshape(features_shape)
-                        scale = float(received_comp.scale) if received_comp.scale != 0.0 else 1.0
-                        features_np = (q.astype(np.float32)) * scale
-                        feat_cols = features_shape[1] if features_shape is not None and len(features_shape) > 1 else -1
-                    # float16 ケース
-                    elif received_comp.features_f16:
-                        f16 = np.frombuffer(received_comp.features_f16, dtype=np.float16)
-                        features_shape = tuple(received_comp.features_shape) if len(received_comp.features_shape) > 0 else None
-                        if features_shape is not None:
-                            f16 = f16.reshape(features_shape)
-                        features_np = f16.astype(np.float32)
-                        feat_cols = features_shape[1] if features_shape is not None and len(features_shape) > 1 else -1
-                    # float32 ケース
-                    elif received_comp.features_f32:
-                        f32 = np.frombuffer(received_comp.features_f32, dtype=np.float32)
-                        features_shape = tuple(received_comp.features_shape) if len(received_comp.features_shape) > 0 else None
-                        if features_shape is not None:
-                            f32 = f32.reshape(features_shape)
-                        features_np = f32
-                        feat_cols = features_shape[1] if features_shape is not None and len(features_shape) > 1 else -1
-                    else:
-                        features_np = np.zeros((0,), dtype=np.float32)
-                        feat_cols = -1
+        #             # features 復元
+        #             feat_cols = None
+        #             features_np = None
+        #             # int8 ケース
+        #             if received_comp.features_int8:
+        #                 q = np.frombuffer(received_comp.features_int8, dtype=np.int8)
+        #                 features_shape = tuple(received_comp.features_shape) if len(received_comp.features_shape) > 0 else None
+        #                 if features_shape is not None:
+        #                     q = q.reshape(features_shape)
+        #                 scale = float(received_comp.scale) if received_comp.scale != 0.0 else 1.0
+        #                 features_np = (q.astype(np.float32)) * scale
+        #                 feat_cols = features_shape[1] if features_shape is not None and len(features_shape) > 1 else -1
+        #             # float16 ケース
+        #             elif received_comp.features_f16:
+        #                 f16 = np.frombuffer(received_comp.features_f16, dtype=np.float16)
+        #                 features_shape = tuple(received_comp.features_shape) if len(received_comp.features_shape) > 0 else None
+        #                 if features_shape is not None:
+        #                     f16 = f16.reshape(features_shape)
+        #                 features_np = f16.astype(np.float32)
+        #                 feat_cols = features_shape[1] if features_shape is not None and len(features_shape) > 1 else -1
+        #             # float32 ケース
+        #             elif received_comp.features_f32:
+        #                 f32 = np.frombuffer(received_comp.features_f32, dtype=np.float32)
+        #                 features_shape = tuple(received_comp.features_shape) if len(received_comp.features_shape) > 0 else None
+        #                 if features_shape is not None:
+        #                     f32 = f32.reshape(features_shape)
+        #                 features_np = f32
+        #                 feat_cols = features_shape[1] if features_shape is not None and len(features_shape) > 1 else -1
+        #             else:
+        #                 features_np = np.zeros((0,), dtype=np.float32)
+        #                 feat_cols = -1
 
-                    # indices 復元
-                    if received_comp.indices:
-                        indices_np = np.frombuffer(received_comp.indices, dtype=np.int32)
-                        # インデックス列数は通常 4
-                        idx_cols = 4
-                        if indices_np.size > 0:
-                            indices_np = indices_np.reshape(-1, idx_cols)
-                    else:
-                        indices_np = np.zeros((0,4), dtype=np.int32)
+        #             # indices 復元
+        #             if received_comp.indices:
+        #                 indices_np = np.frombuffer(received_comp.indices, dtype=np.int32)
+        #                 # インデックス列数は通常 4
+        #                 idx_cols = 4
+        #                 if indices_np.size > 0:
+        #                     indices_np = indices_np.reshape(-1, idx_cols)
+        #             else:
+        #                 indices_np = np.zeros((0,4), dtype=np.int32)
 
-                    spatial_shape = np.array(received_comp.spatial_shape, dtype=np.int32) if len(received_comp.spatial_shape) > 0 else np.array([], dtype=np.int32)
-                    batch_size = int(received_comp.batch_size) if received_comp.batch_size != 0 else 1
+        #             spatial_shape = np.array(received_comp.spatial_shape, dtype=np.int32) if len(received_comp.spatial_shape) > 0 else np.array([], dtype=np.int32)
+        #             batch_size = int(received_comp.batch_size) if received_comp.batch_size != 0 else 1
 
-                    # デバイスは利用可能なら GPU を使う（従来コード互換のため）
-                    device = torch.device('cuda') if torch.cuda.is_available() else torch.device('cpu')
-                    features_t = torch.tensor(features_np, device=device)
-                    indices_t = torch.tensor(indices_np, device=device)
-                    reconstructed = spconv.SparseConvTensor(features_t, indices_t, spatial_shape, batch_size)
+        #             # デバイスは利用可能なら GPU を使う（従来コード互換のため）
+        #             device = torch.device('cuda') if torch.cuda.is_available() else torch.device('cpu')
+        #             features_t = torch.tensor(features_np, device=device)
+        #             indices_t = torch.tensor(indices_np, device=device)
+        #             reconstructed = spconv.SparseConvTensor(features_t, indices_t, spatial_shape, batch_size)
 
-                else:
-                    # 既存の SparseConvTensorProto 経路
-                    received_proto = SparseConvTensorProto()
-                    received_proto.ParseFromString(pb_data)  # zlibなしで直接パース
+        #         else:
+        #             # 既存の SparseConvTensorProto 経路
+        #             received_proto = SparseConvTensorProto()
+        #             received_proto.ParseFromString(pb_data)  # zlibなしで直接パース
 
-                    feat_cols = int(send_data.features.shape[1]) if hasattr(send_data, 'features') else -1
-                    idx_cols = int(send_data.indices.shape[1]) if hasattr(send_data, 'indices') else 4
+        #             feat_cols = int(send_data.features.shape[1]) if hasattr(send_data, 'features') else -1
+        #             idx_cols = int(send_data.indices.shape[1]) if hasattr(send_data, 'indices') else 4
 
-                    features_np = np.frombuffer(received_proto.features, dtype=np.float32)
-                    if feat_cols > 0:
-                        features_np = features_np.reshape(-1, feat_cols)
-                    indices_np = np.frombuffer(received_proto.indices, dtype=np.int32).reshape(-1, idx_cols)
-                    spatial_shape = np.array(received_proto.shape, dtype=np.int32)
-                    batch_size = int(received_proto.batch_size)
+        #             features_np = np.frombuffer(received_proto.features, dtype=np.float32)
+        #             if feat_cols > 0:
+        #                 features_np = features_np.reshape(-1, feat_cols)
+        #             indices_np = np.frombuffer(received_proto.indices, dtype=np.int32).reshape(-1, idx_cols)
+        #             spatial_shape = np.array(received_proto.shape, dtype=np.int32)
+        #             batch_size = int(received_proto.batch_size)
 
-                    feat_device = send_data.features.device if hasattr(send_data.features, 'device') else torch.device('cpu')
-                    idx_device = send_data.indices.device if hasattr(send_data.indices, 'device') else torch.device('cpu')
+        #             feat_device = send_data.features.device if hasattr(send_data.features, 'device') else torch.device('cpu')
+        #             idx_device = send_data.indices.device if hasattr(send_data.indices, 'device') else torch.device('cpu')
 
-                    features_t = torch.tensor(features_np, device=feat_device)
-                    indices_t = torch.tensor(indices_np, device=idx_device)
-                    reconstructed = spconv.SparseConvTensor(features_t, indices_t, spatial_shape, batch_size)
+        #             features_t = torch.tensor(features_np, device=feat_device)
+        #             indices_t = torch.tensor(indices_np, device=idx_device)
+        #             reconstructed = spconv.SparseConvTensor(features_t, indices_t, spatial_shape, batch_size)
 
-                server_deserialize_end_time = time.perf_counter()
+        #         server_deserialize_end_time = time.perf_counter()
 
-                # 結果保存
-                reconstructed_map[key] = reconstructed
-                per_edge_info[key] = {
-                    'data_size': data_size,
-                    'chunks': total_chunks,
-                    'serialize_time_ms': (send_prepare_end_time - send_prepare_start_time) * 1000.0,
-                    'send_time_ms': (send_end_time - send_prepare_end_time) * 1000.0,
-                    'server_receive_delay_ms': (server_receive_start_time - send_end_time) * 1000.0,
-                    'deserialize_time_ms': (server_deserialize_end_time - server_receive_start_time) * 1000.0,
-                    'features_bytes': features_bytes,
-                    'indices_bytes': indices_bytes,
-                    'other_bytes': other_bytes
-                }
+        #         # 結果保存
+        #         reconstructed_map[key] = reconstructed
+        #         per_edge_info[key] = {
+        #             'data_size': data_size,
+        #             'chunks': total_chunks,
+        #             'serialize_time_ms': (send_prepare_end_time - send_prepare_start_time) * 1000.0,
+        #             'send_time_ms': (send_end_time - send_prepare_end_time) * 1000.0,
+        #             'server_receive_delay_ms': (server_receive_start_time - send_end_time) * 1000.0,
+        #             'deserialize_time_ms': (server_deserialize_end_time - server_receive_start_time) * 1000.0,
+        #             'features_bytes': features_bytes,
+        #             'indices_bytes': indices_bytes,
+        #             'other_bytes': other_bytes
+        #         }
 
-            # batch_dict を復元テンソルで上書き
-            #            for k, v in reconstructed_map.items():
-            #                batch_dict[k] = v
-            # ここで一旦バッチを空にし、実際に送信されたデータのみで再構築します
-            # これにより、送信側で削られた以外の情報が存在しない状況を再現して動作確認できます
-            new_batch = {}
-            for k, v in reconstructed_map.items():
-                new_batch[k] = v
-            # batch_size は圧縮辞書側で指定されている想定ですが、簡易検証のため 1 を設定
-            new_batch['batch_size'] = 1
-            batch_dict = new_batch
+        #     # batch_dict を復元テンソルで上書き
+        #     #            for k, v in reconstructed_map.items():
+        #     #                batch_dict[k] = v
+        #     # ここで一旦バッチを空にし、実際に送信されたデータのみで再構築します
+        #     # これにより、送信側で削られた以外の情報が存在しない状況を再現して動作確認できます
+        #     new_batch = {}
+        #     for k, v in reconstructed_map.items():
+        #         new_batch[k] = v
+        #     # batch_size は圧縮辞書側で指定されている想定ですが、簡易検証のため 1 を設定
+        #     new_batch['batch_size'] = 1
+        #     batch_dict = new_batch
 
-            # 残りのモジュールを（サーバ側として）実行
-            for cur_module in self.module_list[5:]:
-                batch_dict = cur_module(batch_dict)
+        #     # 残りのモジュールを（サーバ側として）実行
+        #     for cur_module in self.module_list[5:]:
+        #         batch_dict = cur_module(batch_dict)
 
-            # 日本語で各エッジ情報を出力
-            for idx, key in enumerate(present_keys):
-                info = per_edge_info[key]
-                print(f"[模擬転送][エッジ {idx}] キー: {key}")
-                print("  データサイズ（バイト）:", info['data_size'])
-                print("  チャンク数:", info['chunks'])
-                print(f"  シリアライズ時間: {info['serialize_time_ms']:.3f} ms")
-                print(f"  送信時間（模擬）: {info['send_time_ms']:.3f} ms")
-                print(f"  サーバ受信開始までの遅延: {info['server_receive_delay_ms']:.3f} ms")
-                print(f"  デシリアライズ時間: {info['deserialize_time_ms']:.3f} ms")
-                print(f"  features バイト数: {info['features_bytes']}")
-                print(f"  indices バイト数: {info['indices_bytes']}")
-                print(f"  その他 バイト数: {info['other_bytes']}")
+        #     # 日本語で各エッジ情報を出力
+        #     for idx, key in enumerate(present_keys):
+        #         info = per_edge_info[key]
+        #         print(f"[模擬転送][エッジ {idx}] キー: {key}")
+        #         print("  データサイズ（バイト）:", info['data_size'])
+        #         print("  チャンク数:", info['chunks'])
+        #         print(f"  シリアライズ時間: {info['serialize_time_ms']:.3f} ms")
+        #         print(f"  送信時間（模擬）: {info['send_time_ms']:.3f} ms")
+        #         print(f"  サーバ受信開始までの遅延: {info['server_receive_delay_ms']:.3f} ms")
+        #         print(f"  デシリアライズ時間: {info['deserialize_time_ms']:.3f} ms")
+        #         print(f"  features バイト数: {info['features_bytes']}")
+        #         print(f"  indices バイト数: {info['indices_bytes']}")
+        #         print(f"  その他 バイト数: {info['other_bytes']}")
 
-            # in-process 実行時は per_edge_info を保存して外部から参照できるようにする
-            try:
-                self._last_data_size_info = per_edge_info
-            except Exception:
-                pass
+        #     # in-process 実行時は per_edge_info を保存して外部から参照できるようにする
+        #     try:
+        #         self._last_data_size_info = per_edge_info
+        #     except Exception:
+        #         pass
 
         # 通常の終了処理
         if self.training:
