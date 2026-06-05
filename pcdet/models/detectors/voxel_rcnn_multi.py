@@ -175,8 +175,73 @@ class VoxelRCNN_Multi(Detector3DTemplate):
             }
             return ret_dict, tb_dict, disp_dict
         else:
+            self.compare_integration(batch_dict)
             pred_dicts, recall_dicts = self.post_processing(batch_dict)
             return pred_dicts, recall_dicts
+
+    @torch.no_grad()
+    def compare_integration(self, batch_dict):
+        """
+        Approach A: headモデル後に統合 (Integration_Conv) → x_conv1
+        Approach B: 生voxelをマージ → headモデル → x_conv1_B
+        の2つをtail入力前で比較する
+        """
+        import torch_scatter
+        from ..integration.transform_coordinates import transform_coordinates, adjust_sparse_tensor_range
+
+        voxel_size = self.integration.voxel_size
+        point_cloud_range = self.integration.point_cloud_range
+        batch_size = batch_dict['batch_size']
+        voxel_scale = [1, 1, 1]
+
+        # VFE出力からSparseConvTensorを構築
+        sp_input_1 = spconv.SparseConvTensor(
+            features=batch_dict['voxel_features_points_1'],
+            indices=batch_dict['voxel_coords_points_1'].int(),
+            spatial_shape=self.backbone_3d_first_1.sparse_shape,
+            batch_size=batch_size
+        )
+        sp_input_2 = spconv.SparseConvTensor(
+            features=batch_dict['voxel_features_points_2'],
+            indices=batch_dict['voxel_coords_points_2'].int(),
+            spatial_shape=self.backbone_3d_first_2.sparse_shape,
+            batch_size=batch_size
+        )
+
+        # integration座標系へ変換
+        sp_1_adj = adjust_sparse_tensor_range(sp_input_1, voxel_size, voxel_scale, point_cloud_range)
+        sp_2_trans = transform_coordinates(sp_input_2, voxel_size, voxel_scale, point_cloud_range)
+
+        # max でマージ（重複ボクセルは最大値を採用）
+        merged_indices = torch.cat([sp_1_adj.indices, sp_2_trans.indices], dim=0)
+        all_features = torch.cat([sp_1_adj.features, sp_2_trans.features], dim=0)
+        unique_indices, inverse_indices = torch.unique(merged_indices, return_inverse=True, dim=0)
+        merged_features = torch_scatter.scatter(all_features, inverse_indices, dim=0, reduce='max')
+
+        merged_input = spconv.SparseConvTensor(
+            features=merged_features,
+            indices=unique_indices,
+            spatial_shape=sp_1_adj.spatial_shape,
+            batch_size=batch_size
+        )
+
+        # headモデルを通す（backbone_3d_first_1の重みを使用）
+        x = self.backbone_3d_first_1.conv_input(merged_input)
+        x_conv1_B = self.backbone_3d_first_1.conv1(x)
+
+        # 比較出力
+        feat_A = batch_dict['x_conv1'].features
+        feat_B = x_conv1_B.features
+
+        print("=" * 60)
+        print("[A] headモデル後に統合 (Integration_Conv) → tail入力前")
+        print(f"  voxels={feat_A.shape[0]}, channels={feat_A.shape[1]}")
+        print(f"  min={feat_A.min():.4f}, max={feat_A.max():.4f}, mean={feat_A.mean():.4f}, std={feat_A.std():.4f}")
+
+        print("[B] 生voxelをマージ後にheadモデル → tail入力前")
+        print(f"  voxels={feat_B.shape[0]}, channels={feat_B.shape[1]}")
+        print(f"  min={feat_B.min():.4f}, max={feat_B.max():.4f}, mean={feat_B.mean():.4f}, std={feat_B.std():.4f}")
+        print("=" * 60)
 
     def get_training_loss(self):
         disp_dict = {}
