@@ -1,0 +1,601 @@
+2026-06-05 16:14:40,094   INFO  **********************Start logging**********************
+2026-06-05 16:14:40,094   INFO  CUDA_VISIBLE_DEVICES=ALL
+2026-06-05 16:14:40,094   INFO  Training with a single process
+2026-06-05 16:14:40,094   INFO  cfg_file         tools/cfgs/custom_models/master_thesis/proposed/ablation_split/voxel_rcnn_2inputs_split_2_3_ae025_int8_k3.yaml
+2026-06-05 16:14:40,094   INFO  batch_size       8
+2026-06-05 16:14:40,094   INFO  epochs           80
+2026-06-05 16:14:40,094   INFO  workers          1
+2026-06-05 16:14:40,094   INFO  extra_tag        default
+2026-06-05 16:14:40,094   INFO  ckpt             None
+2026-06-05 16:14:40,094   INFO  pretrained_model None
+2026-06-05 16:14:40,094   INFO  launcher         none
+2026-06-05 16:14:40,094   INFO  tcp_port         18888
+2026-06-05 16:14:40,094   INFO  sync_bn          False
+2026-06-05 16:14:40,094   INFO  fix_random_seed  False
+2026-06-05 16:14:40,094   INFO  seed             666
+2026-06-05 16:14:40,094   INFO  ckpt_save_interval 1
+2026-06-05 16:14:40,094   INFO  local_rank       0
+2026-06-05 16:14:40,094   INFO  max_ckpt_save_num 50
+2026-06-05 16:14:40,094   INFO  merge_all_iters_to_one_epoch False
+2026-06-05 16:14:40,094   INFO  set_cfgs         None
+2026-06-05 16:14:40,094   INFO  max_waiting_mins 0
+2026-06-05 16:14:40,094   INFO  start_epoch      0
+2026-06-05 16:14:40,094   INFO  num_epochs_to_eval 0
+2026-06-05 16:14:40,094   INFO  save_to_file     False
+2026-06-05 16:14:40,094   INFO  use_tqdm_to_record False
+2026-06-05 16:14:40,095   INFO  logger_iter_interval 50
+2026-06-05 16:14:40,095   INFO  ckpt_save_time_interval 300
+2026-06-05 16:14:40,095   INFO  wo_gpu_stat      False
+2026-06-05 16:14:40,095   INFO  use_amp          False
+2026-06-05 16:14:40,095   INFO  resume_timestamp None
+2026-06-05 16:14:40,095   INFO  cfg.ROOT_DIR: /home/nogu/OpenPCDet
+2026-06-05 16:14:40,095   INFO  cfg.LOCAL_RANK: 0
+2026-06-05 16:14:40,095   INFO  cfg.CLASS_NAMES: ['Car', 'Pedestrian', 'Truck']
+2026-06-05 16:14:40,095   INFO  ----------- DATA_CONFIG -----------
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.DATASET: CustomDataset
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.DATA_PATH: /home/nogu/OpenPCDet/data/custom
+2026-06-05 16:14:40,095   INFO  ----------- POINT_CLOUD_RANGE -----------
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.POINT_CLOUD_RANGE.points_1: [-14, -31, -7, 34, 41, 2]
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.POINT_CLOUD_RANGE.points_2: [-30, -28, -5, 34, 28, 4]
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.POINT_CLOUD_RANGE.integration: [-14, -31, -7, 58, 41, 2]
+2026-06-05 16:14:40,095   INFO  ----------- MAP_CLASS_TO_KITTI -----------
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.MAP_CLASS_TO_KITTI.Car: Car
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.MAP_CLASS_TO_KITTI.LongVehicle: Car
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.MAP_CLASS_TO_KITTI.Pedestrian: Pedestrian
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.MAP_CLASS_TO_KITTI.BicycleRider: Pedestrian
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.MAP_CLASS_TO_KITTI.MotorcyleRider: Pedestrian
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.MAP_CLASS_TO_KITTI.ScooterRider: Pedestrian
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.MAP_CLASS_TO_KITTI.Scooter: Pedestrian
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.MAP_CLASS_TO_KITTI.Truck: Truck
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.MAP_CLASS_TO_KITTI.Van: Truck
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.MAP_CLASS_TO_KITTI.Bus: Truck
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.MAP_CLASS_TO_KITTI.TrashCan: Truck
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.MAP_CLASS_TO_KITTI.ConstructionCart: Truck
+2026-06-05 16:14:40,095   INFO  ----------- DATA_SPLIT -----------
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.DATA_SPLIT.train: train
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.DATA_SPLIT.test: test
+2026-06-05 16:14:40,095   INFO  ----------- INFO_PATH -----------
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.INFO_PATH.train: ['custom_infos_train.pkl']
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.INFO_PATH.test: ['custom_infos_test.pkl']
+2026-06-05 16:14:40,095   INFO  ----------- POINT_FEATURE_ENCODING -----------
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.POINT_FEATURE_ENCODING.encoding_type: absolute_coordinates_encoding
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.POINT_FEATURE_ENCODING.used_feature_list: ['x', 'y', 'z', 'intensity']
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.POINT_FEATURE_ENCODING.src_feature_list: ['x', 'y', 'z', 'intensity']
+2026-06-05 16:14:40,095   INFO  ----------- DATA_AUGMENTOR -----------
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.DATA_AUGMENTOR.DISABLE_AUG_LIST: ['placeholder']
+2026-06-05 16:14:40,095   INFO  cfg.DATA_CONFIG.DATA_AUGMENTOR.AUG_CONFIG_LIST: [{'NAME': 'gt_sampling', 'USE_ROAD_PLANE': False, 'DB_INFO_PATH': ['custom_dbinfos_train.pkl'], 'PREPARE': {'filter_by_min_points': ['Car:5', 'Pedestrian:5', 'Truck:5']}, 'SAMPLE_GROUPS': ['Car:10', 'Pedestrian:10', 'Truck:5'], 'NUM_POINT_FEATURES': 4, 'DATABASE_WITH_FAKELIDAR': False, 'REMOVE_EXTRA_WIDTH': [0.0, 0.0, 0.0], 'LIMIT_WHOLE_SCENE': False}, {'NAME': 'random_world_flip', 'ALONG_AXIS_LIST': ['x']}, {'NAME': 'random_world_rotation', 'WORLD_ROT_ANGLE': [-0.78539816, 0.78539816]}, {'NAME': 'random_world_scaling', 'WORLD_SCALE_RANGE': [0.95, 1.05]}]
+2026-06-05 16:14:40,096   INFO  cfg.DATA_CONFIG.DATA_PROCESSOR: [{'NAME': 'mask_points_and_boxes_outside_range', 'REMOVE_OUTSIDE_BOXES': True}, {'NAME': 'shuffle_points', 'SHUFFLE_ENABLED': {'train': True, 'test': False}}, {'NAME': 'transform_points_to_voxels', 'VOXEL_SIZE': [0.1, 0.1, 0.15], 'MAX_POINTS_PER_VOXEL': 5, 'MAX_NUMBER_OF_VOXELS': {'train': 150000, 'test': 150000}}]
+2026-06-05 16:14:40,096   INFO  cfg.DATA_CONFIG._BASE_CONFIG_: /home/nogu/OpenPCDet/tools/cfgs/dataset_configs/custom_dataset.yaml
+2026-06-05 16:14:40,096   INFO  ----------- MODEL -----------
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.NAME: VoxelRCNN_Multi_Encoder_Quantization
+2026-06-05 16:14:40,096   INFO  ----------- VFE_1 -----------
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.VFE_1.NAME: MeanVFE_Multi
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.VFE_1.INPUT_INDEX: points_1
+2026-06-05 16:14:40,096   INFO  ----------- BACKBONE_3D_FIRST_1 -----------
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.BACKBONE_3D_FIRST_1.NAME: VoxelBackBone8x_Upto2_Multi
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.BACKBONE_3D_FIRST_1.INPUT_INDEX: points_1
+2026-06-05 16:14:40,096   INFO  ----------- VFE_2 -----------
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.VFE_2.NAME: MeanVFE_Multi
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.VFE_2.INPUT_INDEX: points_2
+2026-06-05 16:14:40,096   INFO  ----------- BACKBONE_3D_FIRST_2 -----------
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.BACKBONE_3D_FIRST_2.NAME: VoxelBackBone8x_Upto2_Multi
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.BACKBONE_3D_FIRST_2.INPUT_INDEX: points_2
+2026-06-05 16:14:40,096   INFO  ----------- COMPRESSION -----------
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.COMPRESSION.NAME: Encoder_Quantization
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.COMPRESSION.BOTTLENECK_RATIO: 0.25
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.COMPRESSION.PRECISION: int8
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.COMPRESSION.IN_CHANNELS: 32
+2026-06-05 16:14:40,096   INFO  ----------- DECOMPRESSION -----------
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.DECOMPRESSION.NAME: Decompression
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.DECOMPRESSION.PRECISION: int8
+2026-06-05 16:14:40,096   INFO  ----------- INTEGRATION -----------
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.INTEGRATION.NAME: Decoder_Integration_Conv
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.INTEGRATION.VOXEL_SCALE: [1, 1, 1]
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.INTEGRATION.KERNEL_SIZE: 3
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.INTEGRATION.PADDING: 1
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.INTEGRATION.BOTTLENECK_RATIO: 0.25
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.INTEGRATION.IN_CHANNELS: 32
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.INTEGRATION.TARGET_KEY: x_conv2
+2026-06-05 16:14:40,096   INFO  ----------- BACKBONE_3D_SECOND -----------
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.BACKBONE_3D_SECOND.NAME: VoxelBackBone8x_From3
+2026-06-05 16:14:40,096   INFO  ----------- MAP_TO_BEV -----------
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.MAP_TO_BEV.NAME: HeightCompression
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.MAP_TO_BEV.NUM_BEV_FEATURES: 384
+2026-06-05 16:14:40,096   INFO  ----------- BACKBONE_2D -----------
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.BACKBONE_2D.NAME: BaseBEVBackbone
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.BACKBONE_2D.LAYER_NUMS: [5, 5]
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.BACKBONE_2D.LAYER_STRIDES: [1, 2]
+2026-06-05 16:14:40,096   INFO  cfg.MODEL.BACKBONE_2D.NUM_FILTERS: [64, 128]
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.BACKBONE_2D.UPSAMPLE_STRIDES: [1, 2]
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.BACKBONE_2D.NUM_UPSAMPLE_FILTERS: [128, 128]
+2026-06-05 16:14:40,097   INFO  ----------- DENSE_HEAD -----------
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.NAME: AnchorHeadSingle
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.CLASS_AGNOSTIC: False
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.USE_DIRECTION_CLASSIFIER: True
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.DIR_OFFSET: 0.78539
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.DIR_LIMIT_OFFSET: 0.0
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.NUM_DIR_BINS: 2
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.ANCHOR_GENERATOR_CONFIG: [{'class_name': 'Car', 'anchor_sizes': [[2.03, 4.53, 1.67]], 'anchor_rotations': [0, 1.57], 'anchor_bottom_heights': [-1.78], 'align_center': False, 'feature_map_stride': 8, 'matched_threshold': 0.6, 'unmatched_threshold': 0.45}, {'class_name': 'Pedestrian', 'anchor_sizes': [[0.63, 0.59, 1.71]], 'anchor_rotations': [0, 1.57], 'anchor_bottom_heights': [-1.78], 'align_center': False, 'feature_map_stride': 8, 'matched_threshold': 0.6, 'unmatched_threshold': 0.45}, {'class_name': 'Truck', 'anchor_sizes': [[3.26, 10.27, 2.61]], 'anchor_rotations': [0, 1.57], 'anchor_bottom_heights': [-1.78], 'align_center': False, 'feature_map_stride': 8, 'matched_threshold': 0.6, 'unmatched_threshold': 0.45}]
+2026-06-05 16:14:40,097   INFO  ----------- TARGET_ASSIGNER_CONFIG -----------
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.TARGET_ASSIGNER_CONFIG.NAME: AxisAlignedTargetAssigner
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.TARGET_ASSIGNER_CONFIG.POS_FRACTION: -1.0
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.TARGET_ASSIGNER_CONFIG.SAMPLE_SIZE: 512
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.TARGET_ASSIGNER_CONFIG.NORM_BY_NUM_EXAMPLES: False
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.TARGET_ASSIGNER_CONFIG.MATCH_HEIGHT: False
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.TARGET_ASSIGNER_CONFIG.BOX_CODER: ResidualCoder
+2026-06-05 16:14:40,097   INFO  ----------- LOSS_CONFIG -----------
+2026-06-05 16:14:40,097   INFO  ----------- LOSS_WEIGHTS -----------
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.LOSS_CONFIG.LOSS_WEIGHTS.cls_weight: 1.0
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.LOSS_CONFIG.LOSS_WEIGHTS.loc_weight: 2.0
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.LOSS_CONFIG.LOSS_WEIGHTS.dir_weight: 0.2
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.DENSE_HEAD.LOSS_CONFIG.LOSS_WEIGHTS.code_weights: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+2026-06-05 16:14:40,097   INFO  ----------- ROI_HEAD -----------
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.NAME: VoxelRCNNHead
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.CLASS_AGNOSTIC: True
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.SHARED_FC: [256, 256]
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.CLS_FC: [256, 256]
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.REG_FC: [256, 256]
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.DP_RATIO: 0.3
+2026-06-05 16:14:40,097   INFO  ----------- NMS_CONFIG -----------
+2026-06-05 16:14:40,097   INFO  ----------- TRAIN -----------
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.NMS_CONFIG.TRAIN.NMS_TYPE: nms_gpu
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.NMS_CONFIG.TRAIN.MULTI_CLASSES_NMS: False
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.NMS_CONFIG.TRAIN.NMS_PRE_MAXSIZE: 9000
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.NMS_CONFIG.TRAIN.NMS_POST_MAXSIZE: 512
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.NMS_CONFIG.TRAIN.NMS_THRESH: 0.8
+2026-06-05 16:14:40,097   INFO  ----------- TEST -----------
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.NMS_CONFIG.TEST.NMS_TYPE: nms_gpu
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.NMS_CONFIG.TEST.MULTI_CLASSES_NMS: False
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.NMS_CONFIG.TEST.USE_FAST_NMS: False
+2026-06-05 16:14:40,097   INFO  cfg.MODEL.ROI_HEAD.NMS_CONFIG.TEST.SCORE_THRESH: 0.0
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.NMS_CONFIG.TEST.NMS_PRE_MAXSIZE: 2048
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.NMS_CONFIG.TEST.NMS_POST_MAXSIZE: 100
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.NMS_CONFIG.TEST.NMS_THRESH: 0.7
+2026-06-05 16:14:40,098   INFO  ----------- ROI_GRID_POOL -----------
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.FEATURES_SOURCE: ['x_conv2', 'x_conv3', 'x_conv4']
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.PRE_MLP: True
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.GRID_SIZE: 6
+2026-06-05 16:14:40,098   INFO  ----------- POOL_LAYERS -----------
+2026-06-05 16:14:40,098   INFO  ----------- x_conv2 -----------
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv2.MLPS: [[32, 32]]
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv2.QUERY_RANGES: [[4, 4, 4]]
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv2.POOL_RADIUS: [0.4]
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv2.NSAMPLE: [16]
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv2.POOL_METHOD: max_pool
+2026-06-05 16:14:40,098   INFO  ----------- x_conv3 -----------
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv3.MLPS: [[32, 32]]
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv3.QUERY_RANGES: [[4, 4, 4]]
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv3.POOL_RADIUS: [0.8]
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv3.NSAMPLE: [16]
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv3.POOL_METHOD: max_pool
+2026-06-05 16:14:40,098   INFO  ----------- x_conv4 -----------
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv4.MLPS: [[32, 32]]
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv4.QUERY_RANGES: [[4, 4, 4]]
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv4.POOL_RADIUS: [1.6]
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv4.NSAMPLE: [16]
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.ROI_GRID_POOL.POOL_LAYERS.x_conv4.POOL_METHOD: max_pool
+2026-06-05 16:14:40,098   INFO  ----------- TARGET_CONFIG -----------
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.TARGET_CONFIG.BOX_CODER: ResidualCoder
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.TARGET_CONFIG.ROI_PER_IMAGE: 128
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.TARGET_CONFIG.FG_RATIO: 0.5
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.TARGET_CONFIG.SAMPLE_ROI_BY_EACH_CLASS: True
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.TARGET_CONFIG.CLS_SCORE_TYPE: roi_iou
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.TARGET_CONFIG.CLS_FG_THRESH: 0.75
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.TARGET_CONFIG.CLS_BG_THRESH: 0.25
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.TARGET_CONFIG.CLS_BG_THRESH_LO: 0.1
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.TARGET_CONFIG.HARD_BG_RATIO: 0.8
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.TARGET_CONFIG.REG_FG_THRESH: 0.55
+2026-06-05 16:14:40,098   INFO  ----------- LOSS_CONFIG -----------
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.LOSS_CONFIG.CLS_LOSS: BinaryCrossEntropy
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.LOSS_CONFIG.REG_LOSS: smooth-l1
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.LOSS_CONFIG.CORNER_LOSS_REGULARIZATION: True
+2026-06-05 16:14:40,098   INFO  cfg.MODEL.ROI_HEAD.LOSS_CONFIG.GRID_3D_IOU_LOSS: False
+2026-06-05 16:14:40,099   INFO  ----------- LOSS_WEIGHTS -----------
+2026-06-05 16:14:40,099   INFO  cfg.MODEL.ROI_HEAD.LOSS_CONFIG.LOSS_WEIGHTS.rcnn_cls_weight: 1.0
+2026-06-05 16:14:40,099   INFO  cfg.MODEL.ROI_HEAD.LOSS_CONFIG.LOSS_WEIGHTS.rcnn_reg_weight: 1.0
+2026-06-05 16:14:40,099   INFO  cfg.MODEL.ROI_HEAD.LOSS_CONFIG.LOSS_WEIGHTS.rcnn_corner_weight: 1.0
+2026-06-05 16:14:40,099   INFO  cfg.MODEL.ROI_HEAD.LOSS_CONFIG.LOSS_WEIGHTS.rcnn_iou3d_weight: 1.0
+2026-06-05 16:14:40,099   INFO  cfg.MODEL.ROI_HEAD.LOSS_CONFIG.LOSS_WEIGHTS.code_weights: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+2026-06-05 16:14:40,099   INFO  ----------- POST_PROCESSING -----------
+2026-06-05 16:14:40,099   INFO  cfg.MODEL.POST_PROCESSING.RECALL_THRESH_LIST: [0.3, 0.5, 0.7]
+2026-06-05 16:14:40,099   INFO  cfg.MODEL.POST_PROCESSING.SCORE_THRESH: 0.1
+2026-06-05 16:14:40,099   INFO  cfg.MODEL.POST_PROCESSING.OUTPUT_RAW_SCORE: False
+2026-06-05 16:14:40,099   INFO  cfg.MODEL.POST_PROCESSING.EVAL_METRIC: kitti
+2026-06-05 16:14:40,099   INFO  ----------- NMS_CONFIG -----------
+2026-06-05 16:14:40,099   INFO  cfg.MODEL.POST_PROCESSING.NMS_CONFIG.MULTI_CLASSES_NMS: False
+2026-06-05 16:14:40,099   INFO  cfg.MODEL.POST_PROCESSING.NMS_CONFIG.NMS_TYPE: nms_gpu
+2026-06-05 16:14:40,099   INFO  cfg.MODEL.POST_PROCESSING.NMS_CONFIG.NMS_THRESH: 0.1
+2026-06-05 16:14:40,099   INFO  cfg.MODEL.POST_PROCESSING.NMS_CONFIG.NMS_PRE_MAXSIZE: 4096
+2026-06-05 16:14:40,099   INFO  cfg.MODEL.POST_PROCESSING.NMS_CONFIG.NMS_POST_MAXSIZE: 500
+2026-06-05 16:14:40,099   INFO  ----------- OPTIMIZATION -----------
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.BATCH_SIZE_PER_GPU: 4
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.NUM_EPOCHS: 80
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.OPTIMIZER: adam_onecycle
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.LR: 0.01
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.WEIGHT_DECAY: 0.01
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.MOMENTUM: 0.9
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.MOMS: [0.95, 0.85]
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.PCT_START: 0.4
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.DIV_FACTOR: 10
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.DECAY_STEP_LIST: [35, 45]
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.LR_DECAY: 0.1
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.LR_CLIP: 1e-07
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.LR_WARMUP: False
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.WARMUP_EPOCH: 1
+2026-06-05 16:14:40,099   INFO  cfg.OPTIMIZATION.GRAD_NORM_CLIP: 10
+2026-06-05 16:14:40,099   INFO  cfg.TAG: voxel_rcnn_2inputs_split_2_3_ae025_int8_k3
+2026-06-05 16:14:40,099   INFO  cfg.EXP_GROUP_PATH: cfgs/custom_models/master_thesis/proposed/ablation_split
+2026-06-05 16:14:40,105   INFO  ----------- Create dataloader & network & optimizer -----------
+2026-06-05 16:14:41,966   INFO  Database filter by min points Car: 144506 => 115868
+2026-06-05 16:14:41,996   INFO  Database filter by min points Pedestrian: 376276 => 268197
+2026-06-05 16:14:42,001   INFO  Database filter by min points Truck: 28706 => 26329
+2026-06-05 16:14:42,079   INFO  Loading Custom dataset.
+2026-06-05 16:14:42,203   INFO  Total samples for CUSTOM dataset: 6489
+2026-06-05 16:14:42,205   INFO  Label format check passed for 50 files
+/home/nogu/.conda/envs/openpcdet/lib/python3.8/site-packages/torch/functional.py:504: UserWarning: torch.meshgrid: in an upcoming release, it will be required to pass the indexing argument. (Triggered internally at ../aten/src/ATen/native/TensorShape.cpp:3190.)
+  return _VF.meshgrid(tensors, **kwargs)  # type: ignore[attr-defined]
+2026-06-05 16:14:43,378   INFO  ----------- Model VoxelRCNN_Multi_Encoder_Quantization created, param count: 7842064 -----------
+2026-06-05 16:14:43,378   INFO  VoxelRCNN_Multi_Encoder_Quantization(
+  (vfe): None
+  (vfe_1): MeanVFE_Multi()
+  (vfe_2): MeanVFE_Multi()
+  (backbone_3d): None
+  (backbone_3d_first_1): VoxelBackBone8x_Upto2_Multi(
+    (conv_input): SparseSequential(
+      (0): SubMConv3d(4, 16, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[1, 1, 1], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+      (1): BatchNorm1d(16, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+      (2): ReLU()
+    )
+    (conv1): SparseSequential(
+      (0): SparseSequential(
+        (0): SubMConv3d(16, 16, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(16, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+    )
+    (conv2): SparseSequential(
+      (0): SparseSequential(
+        (0): SparseConv3d(16, 32, kernel_size=[3, 3, 3], stride=[2, 2, 2], padding=[1, 1, 1], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(32, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+      (1): SparseSequential(
+        (0): SubMConv3d(32, 32, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(32, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+      (2): SparseSequential(
+        (0): SubMConv3d(32, 32, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(32, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+    )
+  )
+  (backbone_3d_first_2): VoxelBackBone8x_Upto2_Multi(
+    (conv_input): SparseSequential(
+      (0): SubMConv3d(4, 16, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[1, 1, 1], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+      (1): BatchNorm1d(16, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+      (2): ReLU()
+    )
+    (conv1): SparseSequential(
+      (0): SparseSequential(
+        (0): SubMConv3d(16, 16, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(16, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+    )
+    (conv2): SparseSequential(
+      (0): SparseSequential(
+        (0): SparseConv3d(16, 32, kernel_size=[3, 3, 3], stride=[2, 2, 2], padding=[1, 1, 1], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(32, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+      (1): SparseSequential(
+        (0): SubMConv3d(32, 32, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(32, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+      (2): SparseSequential(
+        (0): SubMConv3d(32, 32, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(32, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+    )
+  )
+  (compression): Encoder_Quantization(
+    (enc): SparseSequential(
+      (0): SubMConv3d(32, 8, kernel_size=[1, 1, 1], stride=[1, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+    )
+  )
+  (decompression): Decompression()
+  (integration): Decoder_Integration_Conv(
+    (merge_conv): SubMConv3d(16, 32, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[1, 1, 1], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+  )
+  (backbone_3d_second): VoxelBackBone8x_From3(
+    (conv1): SparseSequential(
+      (0): SparseSequential(
+        (0): SubMConv3d(16, 16, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(16, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+    )
+    (conv2): SparseSequential(
+      (0): SparseSequential(
+        (0): SparseConv3d(16, 32, kernel_size=[3, 3, 3], stride=[2, 2, 2], padding=[1, 1, 1], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(32, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+      (1): SparseSequential(
+        (0): SubMConv3d(32, 32, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(32, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+      (2): SparseSequential(
+        (0): SubMConv3d(32, 32, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(32, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+    )
+    (conv3): SparseSequential(
+      (0): SparseSequential(
+        (0): SparseConv3d(32, 64, kernel_size=[3, 3, 3], stride=[2, 2, 2], padding=[1, 1, 1], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(64, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+      (1): SparseSequential(
+        (0): SubMConv3d(64, 64, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(64, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+      (2): SparseSequential(
+        (0): SubMConv3d(64, 64, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(64, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+    )
+    (conv4): SparseSequential(
+      (0): SparseSequential(
+        (0): SparseConv3d(64, 64, kernel_size=[3, 3, 3], stride=[2, 2, 2], padding=[0, 1, 1], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(64, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+      (1): SparseSequential(
+        (0): SubMConv3d(64, 64, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(64, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+      (2): SparseSequential(
+        (0): SubMConv3d(64, 64, kernel_size=[3, 3, 3], stride=[1, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+        (1): BatchNorm1d(64, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+    )
+    (conv_out): SparseSequential(
+      (0): SparseConv3d(64, 128, kernel_size=[3, 1, 1], stride=[2, 1, 1], padding=[0, 0, 0], dilation=[1, 1, 1], output_padding=[0, 0, 0], bias=False, algo=ConvAlgo.MaskImplicitGemm)
+      (1): BatchNorm1d(128, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+      (2): ReLU()
+    )
+  )
+  (map_to_bev_module): HeightCompression()
+  (pfe): None
+  (backbone_2d): BaseBEVBackbone(
+    (blocks): ModuleList(
+      (0): Sequential(
+        (0): ZeroPad2d((1, 1, 1, 1))
+        (1): Conv2d(384, 64, kernel_size=(3, 3), stride=(1, 1), bias=False)
+        (2): BatchNorm2d(64, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (3): ReLU()
+        (4): Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1), bias=False)
+        (5): BatchNorm2d(64, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (6): ReLU()
+        (7): Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1), bias=False)
+        (8): BatchNorm2d(64, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (9): ReLU()
+        (10): Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1), bias=False)
+        (11): BatchNorm2d(64, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (12): ReLU()
+        (13): Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1), bias=False)
+        (14): BatchNorm2d(64, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (15): ReLU()
+        (16): Conv2d(64, 64, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1), bias=False)
+        (17): BatchNorm2d(64, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (18): ReLU()
+      )
+      (1): Sequential(
+        (0): ZeroPad2d((1, 1, 1, 1))
+        (1): Conv2d(64, 128, kernel_size=(3, 3), stride=(2, 2), bias=False)
+        (2): BatchNorm2d(128, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (3): ReLU()
+        (4): Conv2d(128, 128, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1), bias=False)
+        (5): BatchNorm2d(128, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (6): ReLU()
+        (7): Conv2d(128, 128, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1), bias=False)
+        (8): BatchNorm2d(128, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (9): ReLU()
+        (10): Conv2d(128, 128, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1), bias=False)
+        (11): BatchNorm2d(128, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (12): ReLU()
+        (13): Conv2d(128, 128, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1), bias=False)
+        (14): BatchNorm2d(128, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (15): ReLU()
+        (16): Conv2d(128, 128, kernel_size=(3, 3), stride=(1, 1), padding=(1, 1), bias=False)
+        (17): BatchNorm2d(128, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (18): ReLU()
+      )
+    )
+    (deblocks): ModuleList(
+      (0): Sequential(
+        (0): ConvTranspose2d(64, 128, kernel_size=(1, 1), stride=(1, 1), bias=False)
+        (1): BatchNorm2d(128, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+      (1): Sequential(
+        (0): ConvTranspose2d(128, 128, kernel_size=(2, 2), stride=(2, 2), bias=False)
+        (1): BatchNorm2d(128, eps=0.001, momentum=0.01, affine=True, track_running_stats=True)
+        (2): ReLU()
+      )
+    )
+  )
+  (dense_head): AnchorHeadSingle(
+    (cls_loss_func): SigmoidFocalClassificationLoss()
+    (reg_loss_func): WeightedSmoothL1Loss()
+    (dir_loss_func): WeightedCrossEntropyLoss()
+    (conv_cls): Conv2d(256, 18, kernel_size=(1, 1), stride=(1, 1))
+    (conv_box): Conv2d(256, 42, kernel_size=(1, 1), stride=(1, 1))
+    (conv_dir_cls): Conv2d(256, 12, kernel_size=(1, 1), stride=(1, 1))
+  )
+  (point_head): None
+  (roi_head): VoxelRCNNHead(
+    (proposal_target_layer): ProposalTargetLayer()
+    (reg_loss_func): WeightedSmoothL1Loss()
+    (roi_grid_pool_layers): ModuleList(
+      (0): NeighborVoxelSAModuleMSG(
+        (groupers): ModuleList(
+          (0): VoxelQueryAndGrouping()
+        )
+        (mlps_in): ModuleList(
+          (0): Sequential(
+            (0): Conv1d(32, 32, kernel_size=(1,), stride=(1,), bias=False)
+            (1): BatchNorm1d(32, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+          )
+        )
+        (mlps_pos): ModuleList(
+          (0): Sequential(
+            (0): Conv2d(3, 32, kernel_size=(1, 1), stride=(1, 1), bias=False)
+            (1): BatchNorm2d(32, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+          )
+        )
+        (mlps_out): ModuleList(
+          (0): Sequential(
+            (0): Conv1d(32, 32, kernel_size=(1,), stride=(1,), bias=False)
+            (1): BatchNorm1d(32, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+            (2): ReLU()
+          )
+        )
+        (relu): ReLU()
+      )
+      (1): NeighborVoxelSAModuleMSG(
+        (groupers): ModuleList(
+          (0): VoxelQueryAndGrouping()
+        )
+        (mlps_in): ModuleList(
+          (0): Sequential(
+            (0): Conv1d(64, 32, kernel_size=(1,), stride=(1,), bias=False)
+            (1): BatchNorm1d(32, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+          )
+        )
+        (mlps_pos): ModuleList(
+          (0): Sequential(
+            (0): Conv2d(3, 32, kernel_size=(1, 1), stride=(1, 1), bias=False)
+            (1): BatchNorm2d(32, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+          )
+        )
+        (mlps_out): ModuleList(
+          (0): Sequential(
+            (0): Conv1d(32, 32, kernel_size=(1,), stride=(1,), bias=False)
+            (1): BatchNorm1d(32, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+            (2): ReLU()
+          )
+        )
+        (relu): ReLU()
+      )
+      (2): NeighborVoxelSAModuleMSG(
+        (groupers): ModuleList(
+          (0): VoxelQueryAndGrouping()
+        )
+        (mlps_in): ModuleList(
+          (0): Sequential(
+            (0): Conv1d(64, 32, kernel_size=(1,), stride=(1,), bias=False)
+            (1): BatchNorm1d(32, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+          )
+        )
+        (mlps_pos): ModuleList(
+          (0): Sequential(
+            (0): Conv2d(3, 32, kernel_size=(1, 1), stride=(1, 1), bias=False)
+            (1): BatchNorm2d(32, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+          )
+        )
+        (mlps_out): ModuleList(
+          (0): Sequential(
+            (0): Conv1d(32, 32, kernel_size=(1,), stride=(1,), bias=False)
+            (1): BatchNorm1d(32, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+            (2): ReLU()
+          )
+        )
+        (relu): ReLU()
+      )
+    )
+    (shared_fc_layer): Sequential(
+      (0): Linear(in_features=20736, out_features=256, bias=False)
+      (1): BatchNorm1d(256, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+      (2): ReLU(inplace=True)
+      (3): Dropout(p=0.3, inplace=False)
+      (4): Linear(in_features=256, out_features=256, bias=False)
+      (5): BatchNorm1d(256, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+      (6): ReLU(inplace=True)
+    )
+    (cls_fc_layers): Sequential(
+      (0): Linear(in_features=256, out_features=256, bias=False)
+      (1): BatchNorm1d(256, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+      (2): ReLU()
+      (3): Dropout(p=0.3, inplace=False)
+      (4): Linear(in_features=256, out_features=256, bias=False)
+      (5): BatchNorm1d(256, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+      (6): ReLU()
+    )
+    (cls_pred_layer): Linear(in_features=256, out_features=1, bias=True)
+    (reg_fc_layers): Sequential(
+      (0): Linear(in_features=256, out_features=256, bias=False)
+      (1): BatchNorm1d(256, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+      (2): ReLU()
+      (3): Dropout(p=0.3, inplace=False)
+      (4): Linear(in_features=256, out_features=256, bias=False)
+      (5): BatchNorm1d(256, eps=1e-05, momentum=0.1, affine=True, track_running_stats=True)
+      (6): ReLU()
+    )
+    (reg_pred_layer): Linear(in_features=256, out_features=7, bias=True)
+  )
+)
+2026-06-05 16:14:43,380   INFO  **********************Start training cfgs/custom_models/master_thesis/proposed/ablation_split/voxel_rcnn_2inputs_split_2_3_ae025_int8_k3(default)**********************
+2026-06-05 16:14:43,380   INFO  Loading Custom dataset.
+2026-06-05 16:14:43,395   INFO  Total samples for CUSTOM dataset: 1253
+train
+Loading custom info from /home/nogu/OpenPCDet/data/custom/custom_infos_train.pkl
+num_point_features: {'points_1': 32, 'points_2': 32, 'integration': 4}
+{'x_conv1': 16, 'x_conv2': 32, 'x_conv3': 64, 'x_conv4': 64}
+test
+Loading custom info from /home/nogu/OpenPCDet/data/custom/custom_infos_test.pkl
+epochs:   0%|          | 0/80 [00:00<?, ?it/s]
+train:   0%|          | 0/812 [00:00<?, ?it/s][Aepochs:   0%|          | 0/80 [00:01<?, ?it/s]
+Traceback (most recent call last):
+  File "tools/train.py", line 344, in <module>
+    main()
+  File "tools/train.py", line 284, in main
+    train_model(
+  File "/home/nogu/OpenPCDet/tools/train_utils/train_utils.py", line 232, in train_model
+    accumulated_iter = train_one_epoch(
+  File "/home/nogu/OpenPCDet/tools/train_utils/train_utils.py", line 56, in train_one_epoch
+    loss, tb_dict, disp_dict = model_func(model, batch)
+  File "/home/nogu/OpenPCDet/pcdet/models/__init__.py", line 44, in model_func
+    ret_dict, tb_dict, disp_dict = model(batch_dict)
+  File "/home/nogu/.conda/envs/openpcdet/lib/python3.8/site-packages/torch/nn/modules/module.py", line 1194, in _call_impl
+    return forward_call(*input, **kwargs)
+  File "/home/nogu/OpenPCDet/pcdet/models/detectors/voxel_rcnn_multi_encoder_quantization.py", line 39, in forward
+    batch_dict = cur_module(batch_dict)
+  File "/home/nogu/.conda/envs/openpcdet/lib/python3.8/site-packages/torch/nn/modules/module.py", line 1194, in _call_impl
+    return forward_call(*input, **kwargs)
+  File "/home/nogu/OpenPCDet/pcdet/models/backbones_2d/base_bev_backbone.py", line 93, in forward
+    x = self.blocks[i](x)       
+  File "/home/nogu/.conda/envs/openpcdet/lib/python3.8/site-packages/torch/nn/modules/module.py", line 1194, in _call_impl
+    return forward_call(*input, **kwargs)
+  File "/home/nogu/.conda/envs/openpcdet/lib/python3.8/site-packages/torch/nn/modules/container.py", line 204, in forward
+    input = module(input)
+  File "/home/nogu/.conda/envs/openpcdet/lib/python3.8/site-packages/torch/nn/modules/module.py", line 1194, in _call_impl
+    return forward_call(*input, **kwargs)
+  File "/home/nogu/.conda/envs/openpcdet/lib/python3.8/site-packages/torch/nn/modules/conv.py", line 463, in forward
+    return self._conv_forward(input, self.weight, self.bias)
+  File "/home/nogu/.conda/envs/openpcdet/lib/python3.8/site-packages/torch/nn/modules/conv.py", line 459, in _conv_forward
+    return F.conv2d(input, weight, bias, self.stride,
+RuntimeError: Given groups=1, weight of size [64, 384, 3, 3], expected input[8, 896, 182, 182] to have 384 channels, but got 896 channels instead
+
+                                              [A

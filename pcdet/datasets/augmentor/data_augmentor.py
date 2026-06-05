@@ -175,7 +175,7 @@ class DataAugmentor(object):
             )
             data_dict['roi_boxes'] = roi_boxes
         else:
-            gt_boxes, point_1, points_2_transformed, noise_scale = augmentor_utils.global_scaling(
+            gt_boxes, points_1, points_2_transformed, noise_scale = augmentor_utils.global_scaling(
                 data_dict['gt_boxes'], points_1, points_2_transformed, config['WORLD_SCALE_RANGE'], return_scale=True
             )
 

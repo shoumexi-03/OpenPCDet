@@ -442,7 +442,8 @@ class DataBaseSampler(object):
             elif "_2.bin" in info['path']:
                 obj_points_list_2.append(obj_points)
             else:
-                raise ValueError(f"Unexpected file path format: {info['path']}")
+                # 従来のフォーマット(.bin)の場合はpoints_1として扱う
+                obj_points_list_1.append(obj_points)
 
         obj_points_1 = np.concatenate(obj_points_list_1, axis=0) if obj_points_list_1 else np.empty((0, points_1.shape[-1]))
         obj_points_2 = np.concatenate(obj_points_list_2, axis=0) if obj_points_list_2 else np.empty((0, points_2.shape[-1]))

@@ -196,7 +196,11 @@ class Decompression(nn.Module):
         """batch_dict を受け取り、同じキーに格納された圧縮辞書を検出して復元し上書きする。"""
         device = self._determine_device(batch_dict)
 
-        target_keys = ["x_conv1_points_1", "x_conv1_points_2"]
+        target_keys = [
+            "x_conv1_points_1", "x_conv1_points_2",
+            "x_conv2_points_1", "x_conv2_points_2",
+            "x_conv3_points_1", "x_conv3_points_2",
+        ]
         for key in target_keys:
             if key in batch_dict:
                 # print(f"Decompressing key: {key}")

@@ -16,15 +16,17 @@ class Decoder_Integration_Conv(nn.Module):
         print(f'num_point_features: {num_point_features}')
 
         # 学習を新規に行う前提: merge_conv は in_channels を encoded_ch に合わせて直接作成する
+        in_channels = self.model_cfg.get('IN_CHANNELS', 16)
         try:
-            encoded_ch = int(round(16 * self.model_cfg.BOTTLENECK_RATIO))
+            encoded_ch = int(round(in_channels * self.model_cfg.BOTTLENECK_RATIO))
         except Exception:
             encoded_ch = None
 
-        # C = self.num_point_features['points_1']
-        C = 16  # deviceとserverに分けるときに不整合が起きるため固定
+        C = in_channels  # deviceとserverに分けるときに不整合が起きるため固定
         in_ch = 2 * (encoded_ch if encoded_ch is not None else C)
         # print(f'Decoder_Integration_Conv: in_ch={in_ch}, out_ch={C}, encoded_ch={encoded_ch}')
+        
+        self.target_key = self.model_cfg.get('TARGET_KEY', 'x_conv1')
 
         self.merge_conv = spconv.SubMConv3d(
             in_channels=in_ch,
@@ -41,8 +43,8 @@ class Decoder_Integration_Conv(nn.Module):
         # num_points_features['integration']に設定
         self.num_point_features['integration'] = self.num_point_features['points_1']
 
-        x_conv_points_1 = batch_dict['x_conv1_points_1']
-        x_conv_points_2 = batch_dict['x_conv1_points_2']
+        x_conv_points_1 = batch_dict[f'{self.target_key}_points_1']
+        x_conv_points_2 = batch_dict[f'{self.target_key}_points_2']
 
         # print(f'Type of x_conv_points_1: {type(x_conv_points_1)}')
         # print(f'Type of x_conv_points_2: {type(x_conv_points_2)}')
@@ -149,6 +151,6 @@ class Decoder_Integration_Conv(nn.Module):
         #     writer.writerows(x_conv_points.indices.cpu().numpy())
 
         # batch_dictに追加
-        batch_dict['x_conv1'] = x_conv_points
+        batch_dict[self.target_key] = x_conv_points
 
         return batch_dict

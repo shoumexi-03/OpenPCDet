@@ -11,8 +11,12 @@ from .spconv_backbone_SC import VoxelBackBone8x_Edge
 from .spconv_backbone_SC import VoxelBackBone8x_Server
 from .spconv_backbone_split_1_2 import VoxelBackBone8x_Upto1, VoxelBackBone8x_From2
 from .spconv_backbone_split_2_3 import VoxelBackBone8x_Upto2, VoxelBackBone8x_From3
+from .spconv_backbone_split_3_4 import VoxelBackBone8x_Upto3, VoxelBackBone8x_From4
 from .spconv_backbone_multi_first import VoxelBackBone8x_Upto1_Multi
 from .spconv_backbone_multi_output_downsampling import VoxelBackBone8x_Upto1_Multi_Downsampling, VoxelBackBone8x_From2_Downsampling
+
+from .spconv_backbone_multi_split_2_3 import VoxelBackBone8x_Upto2_Multi
+from .spconv_backbone_multi_split_3_4 import VoxelBackBone8x_Upto3_Multi
 
 __all__ = {
     'VoxelBackBone8x': VoxelBackBone8x,
@@ -32,7 +36,11 @@ __all__ = {
     'VoxelBackBone8x_From2': VoxelBackBone8x_From2,
     'VoxelBackBone8x_Upto2': VoxelBackBone8x_Upto2,
     'VoxelBackBone8x_From3': VoxelBackBone8x_From3,
+    'VoxelBackBone8x_Upto3': VoxelBackBone8x_Upto3,
+    'VoxelBackBone8x_From4': VoxelBackBone8x_From4,
     'VoxelBackBone8x_Upto1_Multi': VoxelBackBone8x_Upto1_Multi,
+    'VoxelBackBone8x_Upto2_Multi': VoxelBackBone8x_Upto2_Multi,
+    'VoxelBackBone8x_Upto3_Multi': VoxelBackBone8x_Upto3_Multi,
     'VoxelBackBone8x_Upto1_Multi_Downsampling': VoxelBackBone8x_Upto1_Multi_Downsampling,
     'VoxelBackBone8x_From2_Downsampling': VoxelBackBone8x_From2_Downsampling,
 }

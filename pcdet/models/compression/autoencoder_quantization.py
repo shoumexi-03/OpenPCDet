@@ -10,10 +10,12 @@ class Encoder_Quantization(nn.Module):
         super().__init__()
         self.model_cfg = model_cfg
 
-        self.encoded_channels = int(round(16 * model_cfg.BOTTLENECK_RATIO))
+        # 動的に入力チャネル数と出力チャネル数を設定
+        in_channels = self.model_cfg.get('IN_CHANNELS', 16)
+        self.encoded_channels = int(round(in_channels * model_cfg.BOTTLENECK_RATIO))
 
         self.enc = spconv.SparseSequential(
-            spconv.SubMConv3d(16, self.encoded_channels, kernel_size=1, bias=False, indice_key='ae1'),
+            spconv.SubMConv3d(in_channels, self.encoded_channels, kernel_size=1, bias=False, indice_key='ae1'),
         )
 
     def _get_precision(self):
@@ -90,7 +92,11 @@ class Encoder_Quantization(nn.Module):
         対象キーは固定で 'x_conv1_points_1' と 'x_conv1_points_2' です。
         """
         # print("Encoded channels:", self.encoded_channels)
-        target_keys = ["x_conv1_points_1", "x_conv1_points_2"]
+        target_keys = [
+            "x_conv1_points_1", "x_conv1_points_2",
+            "x_conv2_points_1", "x_conv2_points_2",
+            "x_conv3_points_1", "x_conv3_points_2",
+        ]
         for key in target_keys:
             if key in batch_dict:
                 # print(f"Encoding and quantizing key: {key}")

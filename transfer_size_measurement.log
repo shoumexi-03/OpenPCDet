@@ -1,0 +1,15 @@
+2026-06-05 14:15:36,064   INFO  === 計測開始 ===
+2026-06-05 14:15:36,064   INFO  設定ファイル: tools/cfgs/custom_models/master_thesis/proposed/ablation_split/voxel_rcnn_2inputs_split_2_3.yaml
+2026-06-05 14:15:36,086   INFO  Loading Custom dataset.
+2026-06-05 14:15:36,087   INFO  Total samples for CUSTOM dataset: 49
+2026-06-05 14:17:08,256   INFO  === 計測開始 ===
+2026-06-05 14:17:08,256   INFO  設定ファイル: tools/cfgs/custom_models/master_thesis/proposed/ablation_split/voxel_rcnn_2inputs_split_2_3.yaml
+2026-06-05 14:17:08,279   INFO  Loading Custom dataset.
+2026-06-05 14:17:08,280   INFO  Total samples for CUSTOM dataset: 49
+2026-06-05 14:17:10,269   INFO    サンプル 1/2: ポイント数1=36971, チャネル数=16, pickle=4059.3KB
+2026-06-05 14:17:10,356   INFO  
+--- 統計 ---
+2026-06-05 14:17:10,357   INFO    サンプル数: 2
+2026-06-05 14:17:10,357   INFO    pickleサイズ: 平均=4063.6KB, 最小=4059.3KB, 最大=4067.8KB
+2026-06-05 14:17:10,360   INFO  
+結果をCSVに出力しました: transfer_size_results.csv

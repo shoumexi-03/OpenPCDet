@@ -15,7 +15,11 @@ from .sparseconv_pb2 import SparseConvTensorProto
 
 from .detector3d_template import Detector3DTemplate
 
-key_candidates = ["x_conv1_points_1", "x_conv1_points_2"]
+key_candidates = [
+    "x_conv3_points_1", "x_conv3_points_2",
+    "x_conv2_points_1", "x_conv2_points_2",
+    "x_conv1_points_1", "x_conv1_points_2",
+]
 elements = ["x_conv1", "batch_size"]
 
 chunk_size = 1024 * 1024

@@ -1,25 +1,11 @@
-#CLASS_NAMES: ['Ego','SmallCar','Taxi','Van','Truck_2t']
-# CLASS_NAMES: ['Ego','Van']
-# CLASS_NAMES: ['Car','TrashCan','Scooter','Pedestrian']
-# CLASS_NAMES: ['CAR','TRAILER','MOTORCYCLE','VAN','TRUCK','BUS','EMERGENCY_VEHICLE']
 CLASS_NAMES: [
     'Car',
-    'Bus',
-    'TrashCan',
-    'Scooter',
     'Pedestrian',
-    'Van',
-    'Truck',
-    'BicycleRider',
-    'ScooterRider',
-    'MotorcyleRider',
-    'LongVehicle',
-    'ConstructionCart'
+    'Truck'
 ]
 
 
 DATA_CONFIG:
-    #_BASE_CONFIG_: /home/zzhhaa1/OpenPCDet/tools/cfgs/dataset_configs/kitti_dataset.yaml
     _BASE_CONFIG_: /home/nogu/OpenPCDet/tools/cfgs/dataset_configs/custom_dataset.yaml
     DATA_AUGMENTOR:
         DISABLE_AUG_LIST: ['placeholder']
@@ -29,26 +15,13 @@ DATA_CONFIG:
               DB_INFO_PATH:
                   - custom_dbinfos_train.pkl
               PREPARE: {
-                #  filter_by_min_points: ['Ego:5','SmallCar:5','Taxi:5','Van:5','Truck_2t:5'],
-                 #filter_by_difficulty: [-1],
-                # filter_by_min_points: ['Car:5','TrashCan:5','Scooter:5','Pedestrian:5'],
-                # filter_by_min_points: ['CAR:5','TRAILER:5','MOTORCYCLE:5','VAN:5','TRUCK:5','BUS:5','EMERGENCY_VEHICLE:5'],
                 filter_by_min_points: [
-                    'Car:5', 'Bus:5', 'TrashCan:5', 'Scooter:5', 'Pedestrian:5', 
-                    'Van:5', 'Truck:5', 'BicycleRider:5', 'ScooterRider:5', 
-                    'MotorcyleRider:5', 'LongVehicle:5', 'ConstructionCart:5'
+                    'Car:5', 'Pedestrian:5', 'Truck:5'
                 ]
-
-                # filter_by_difficulty: [-1],
               }
 
-            #   SAMPLE_GROUPS: ['Ego:10','SmallCar:15','Taxi:15','Van:20','Truck_2t:18']
-            #   SAMPLE_GROUPS: ['Car:10','TrashCan:1','Scooter:5','Pedestrian:10']
-            #   SAMPLE_GROUPS: ['CAR:20','TRAILER:5','MOTORCYCLE:5','VAN:5','TRUCK:5','BUS:5','EMERGENCY_VEHICLE:5']
               SAMPLE_GROUPS: [
-                  'Car:10', 'Bus:5', 'TrashCan:5', 'Scooter:5', 'Pedestrian:10',
-                  'Van:5', 'Truck:5', 'BicycleRider:5', 'ScooterRider:5',
-                  'MotorcyleRider:5', 'LongVehicle:5', 'ConstructionCart:5'
+                  'Car:10', 'Pedestrian:10', 'Truck:5'
               ]
               NUM_POINT_FEATURES: 4
               DATABASE_WITH_FAKELIDAR: False
@@ -100,37 +73,7 @@ MODEL:
         ANCHOR_GENERATOR_CONFIG: [
             {
                 'class_name': 'Car',
-                'anchor_sizes': [[2.08, 4.68, 1.72]],  # w, l, h
-                'anchor_rotations': [0, 1.57],
-                'anchor_bottom_heights': [-1.78],
-                'align_center': False,
-                'feature_map_stride': 8,
-                'matched_threshold': 0.6,
-                'unmatched_threshold': 0.45
-            },
-            {
-                'class_name': 'Bus',
-                'anchor_sizes': [[3.07, 12.95, 3.45]],  # w, l, h
-                'anchor_rotations': [0, 1.57],
-                'anchor_bottom_heights': [-1.78],
-                'align_center': False,
-                'feature_map_stride': 8,
-                'matched_threshold': 0.6,
-                'unmatched_threshold': 0.45
-            },
-            {
-                'class_name': 'TrashCan',
-                'anchor_sizes': [[2.95, 8.58, 2.55]],  # w, l, h
-                'anchor_rotations': [0, 1.57],
-                'anchor_bottom_heights': [-1.78],
-                'align_center': False,
-                'feature_map_stride': 8,
-                'matched_threshold': 0.6,
-                'unmatched_threshold': 0.45
-            },
-            {
-                'class_name': 'Scooter',
-                'anchor_sizes': [[0.81, 0.82, 1.86]],  # w, l, h
+                'anchor_sizes': [[2.03, 4.53, 1.67]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,
@@ -140,17 +83,7 @@ MODEL:
             },
             {
                 'class_name': 'Pedestrian',
-                'anchor_sizes': [[0.73, 0.72, 1.74]],  # w, l, h
-                'anchor_rotations': [0, 1.57],
-                'anchor_bottom_heights': [-1.78],
-                'align_center': False,
-                'feature_map_stride': 8,
-                'matched_threshold': 0.6,
-                'unmatched_threshold': 0.45
-            },
-            {
-                'class_name': 'Van',
-                'anchor_sizes': [[2.44, 6.16, 2.49]],  # w, l, h
+                'anchor_sizes': [[0.63, 0.59, 1.71]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,
@@ -160,57 +93,7 @@ MODEL:
             },
             {
                 'class_name': 'Truck',
-                'anchor_sizes': [[2.30, 5.81, 2.10]],  # w, l, h
-                'anchor_rotations': [0, 1.57],
-                'anchor_bottom_heights': [-1.78],
-                'align_center': False,
-                'feature_map_stride': 8,
-                'matched_threshold': 0.6,
-                'unmatched_threshold': 0.45
-            },
-            {
-                'class_name': 'BicycleRider',
-                'anchor_sizes': [[0.81, 1.70, 1.72]],  # w, l, h
-                'anchor_rotations': [0, 1.57],
-                'anchor_bottom_heights': [-1.78],
-                'align_center': False,
-                'feature_map_stride': 8,
-                'matched_threshold': 0.6,
-                'unmatched_threshold': 0.45
-            },
-            {
-                'class_name': 'ScooterRider',
-                'anchor_sizes': [[0.75, 1.03, 1.82]],  # w, l, h
-                'anchor_rotations': [0, 1.57],
-                'anchor_bottom_heights': [-1.78],
-                'align_center': False,
-                'feature_map_stride': 8,
-                'matched_threshold': 0.6,
-                'unmatched_threshold': 0.45
-            },
-            {
-                'class_name': 'MotorcyleRider',
-                'anchor_sizes': [[0.83, 1.71, 1.74]],  # w, l, h
-                'anchor_rotations': [0, 1.57],
-                'anchor_bottom_heights': [-1.78],
-                'align_center': False,
-                'feature_map_stride': 8,
-                'matched_threshold': 0.6,
-                'unmatched_threshold': 0.45
-            },
-            {
-                'class_name': 'LongVehicle',
-                'anchor_sizes': [[2.06, 5.29, 1.43]],  # w, l, h
-                'anchor_rotations': [0, 1.57],
-                'anchor_bottom_heights': [-1.78],
-                'align_center': False,
-                'feature_map_stride': 8,
-                'matched_threshold': 0.6,
-                'unmatched_threshold': 0.45
-            },
-            {
-                'class_name': 'ConstructionCart',
-                'anchor_sizes': [[3.19, 0.73, 3.48]],  # w, l, h
+                'anchor_sizes': [[3.26, 10.27, 2.61]],  # w, l, h
                 'anchor_rotations': [0, 1.57],
                 'anchor_bottom_heights': [-1.78],
                 'align_center': False,
