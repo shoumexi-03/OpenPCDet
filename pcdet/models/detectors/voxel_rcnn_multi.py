@@ -182,65 +182,80 @@ class VoxelRCNN_Multi(Detector3DTemplate):
     @torch.no_grad()
     def compare_integration(self, batch_dict):
         """
-        Approach A: headモデル後に統合 (Integration_Conv) → x_conv1
-        Approach B: 生voxelをマージ → headモデル → x_conv1_B
-        の2つをtail入力前で比較する
-        """
-        import torch_scatter
-        from ..integration.transform_coordinates import transform_coordinates, adjust_sparse_tensor_range
+        中間特徴量レベルの座標変換の正当性検証:
 
+        Path A (特徴量変換・現在の実装):
+            points_2 → voxelize(sensor2空間) → VFE → head → transform_coordinates() → 統合空間のvoxel
+
+        Path B (生点群変換):
+            points_2の各点に変換行列を適用 → 統合空間でvoxelize → 統合空間のvoxel
+
+        2つのvoxel集合のIoUが高ければ特徴量レベルの座標変換が正当化される。
+        """
+        from ..integration.transform_coordinates import transform_coordinates, transform_matrix
+
+        device = batch_dict['voxel_features_points_2'].device
         voxel_size = self.integration.voxel_size
         point_cloud_range = self.integration.point_cloud_range
         batch_size = batch_dict['batch_size']
         voxel_scale = [1, 1, 1]
 
-        # VFE出力からSparseConvTensorを構築
-        sp_input_1 = spconv.SparseConvTensor(
-            features=batch_dict['voxel_features_points_1'],
-            indices=batch_dict['voxel_coords_points_1'].int(),
-            spatial_shape=self.backbone_3d_first_1.sparse_shape,
-            batch_size=batch_size
-        )
+        # === Path A: 特徴量レベルの座標変換 (現在の実装) ===
         sp_input_2 = spconv.SparseConvTensor(
             features=batch_dict['voxel_features_points_2'],
             indices=batch_dict['voxel_coords_points_2'].int(),
             spatial_shape=self.backbone_3d_first_2.sparse_shape,
             batch_size=batch_size
         )
-
-        # integration座標系へ変換
-        sp_1_adj = adjust_sparse_tensor_range(sp_input_1, voxel_size, voxel_scale, point_cloud_range)
         sp_2_trans = transform_coordinates(sp_input_2, voxel_size, voxel_scale, point_cloud_range)
+        voxels_feat = sp_2_trans.indices  # 統合空間のvoxel位置 [N, 4]: [batch, z, y, x]
 
-        # max でマージ（重複ボクセルは最大値を採用）
-        merged_indices = torch.cat([sp_1_adj.indices, sp_2_trans.indices], dim=0)
-        all_features = torch.cat([sp_1_adj.features, sp_2_trans.features], dim=0)
-        unique_indices, inverse_indices = torch.unique(merged_indices, return_inverse=True, dim=0)
-        merged_features = torch_scatter.scatter(all_features, inverse_indices, dim=0, reduce='max')
+        # === Path B: 生点群レベルの座標変換 ===
+        # points_2: [N, 5] = [batch_idx, x, y, z, intensity]
+        points_2 = batch_dict['points_2']
+        xyz = points_2[:, 1:4]  # [N, 3]
 
-        merged_input = spconv.SparseConvTensor(
-            features=merged_features,
-            indices=unique_indices,
-            spatial_shape=sp_1_adj.spatial_shape,
-            batch_size=batch_size
+        # 変換行列を適用
+        transform_mat = torch.tensor(transform_matrix, dtype=torch.float32, device=device)
+        xyz_h = torch.cat([xyz, torch.ones(xyz.shape[0], 1, device=device)], dim=1)  # [N, 4]
+        xyz_int = (transform_mat @ xyz_h.T).T[:, :3]  # [N, 3] 統合空間の物理座標
+
+        # 統合空間の範囲でフィルタ
+        pcr = point_cloud_range['integration']
+        mask = ((xyz_int[:, 0] >= pcr[0]) & (xyz_int[:, 0] < pcr[3]) &
+                (xyz_int[:, 1] >= pcr[1]) & (xyz_int[:, 1] < pcr[4]) &
+                (xyz_int[:, 2] >= pcr[2]) & (xyz_int[:, 2] < pcr[5]))
+        xyz_int = xyz_int[mask]
+        batch_idx = points_2[:, 0:1][mask].int()
+
+        # 統合空間でvoxel化 (voxelサイズはintegration用)
+        voxel_size_t = torch.tensor(voxel_size, dtype=torch.float32, device=device)  # [x, y, z]
+        pcr_min = torch.tensor(pcr[:3], dtype=torch.float32, device=device)
+        voxel_xyz = torch.floor((xyz_int - pcr_min) / voxel_size_t).int()  # [N, 3]: [x_idx, y_idx, z_idx]
+
+        # spconvの [batch, z, y, x] 形式に変換
+        voxel_coords_raw = torch.cat(
+            [batch_idx, voxel_xyz[:, 2:3], voxel_xyz[:, 1:2], voxel_xyz[:, 0:1]], dim=1
         )
+        voxels_raw = torch.unique(voxel_coords_raw, dim=0)  # 統合空間のvoxel位置
 
-        # headモデルを通す（backbone_3d_first_1の重みを使用）
-        x = self.backbone_3d_first_1.conv_input(merged_input)
-        x_conv1_B = self.backbone_3d_first_1.conv1(x)
+        # === voxel集合のIoUを計算 ===
+        set_feat = set(map(tuple, voxels_feat.cpu().numpy().tolist()))
+        set_raw  = set(map(tuple, voxels_raw.cpu().numpy().tolist()))
 
-        # 比較出力
-        feat_A = batch_dict['x_conv1'].features
-        feat_B = x_conv1_B.features
+        intersection = len(set_feat & set_raw)
+        union        = len(set_feat | set_raw)
+        feat_only    = len(set_feat - set_raw)
+        raw_only     = len(set_raw  - set_feat)
 
         print("=" * 60)
-        print("[A] headモデル後に統合 (Integration_Conv) → tail入力前")
-        print(f"  voxels={feat_A.shape[0]}, channels={feat_A.shape[1]}")
-        print(f"  min={feat_A.min():.4f}, max={feat_A.max():.4f}, mean={feat_A.mean():.4f}, std={feat_A.std():.4f}")
-
-        print("[B] 生voxelをマージ後にheadモデル → tail入力前")
-        print(f"  voxels={feat_B.shape[0]}, channels={feat_B.shape[1]}")
-        print(f"  min={feat_B.min():.4f}, max={feat_B.max():.4f}, mean={feat_B.mean():.4f}, std={feat_B.std():.4f}")
+        print("[中間特徴量レベルの座標変換 正当性検証]")
+        print(f"  Path A (特徴量変換): {len(set_feat)} voxels")
+        print(f"  Path B (生点群変換): {len(set_raw)}  voxels")
+        print(f"  一致 (Intersection): {intersection}")
+        print(f"  Voxel IoU          : {intersection / union:.4f}  ({intersection}/{union})")
+        print(f"  特徴量変換のみ     : {feat_only}  ({100*feat_only/max(len(set_feat),1):.1f}%)")
+        print(f"  生点群変換のみ     : {raw_only}   ({100*raw_only/max(len(set_raw),1):.1f}%)")
         print("=" * 60)
 
     def get_training_loss(self):
