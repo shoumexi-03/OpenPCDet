@@ -101,7 +101,7 @@ def main():
             pass
         common_utils.set_random_seed(args.seed + cfg.LOCAL_RANK)
 
-    output_dir = cfg.ROOT_DIR / 'output' / cfg.EXP_GROUP_PATH / cfg.TAG / args.extra_tag
+    output_dir = cfg.OUTPUT_ROOT / cfg.EXP_GROUP_PATH / cfg.TAG / args.extra_tag
     # output_dir（extra_tag ディレクトリ）は残すが、実際の学習出力は train_root に保存する
     output_dir.mkdir(parents=True, exist_ok=True)
 

@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import yaml
@@ -82,4 +83,11 @@ def cfg_from_yaml_file(cfg_file, config):
 
 cfg = EasyDict()
 cfg.ROOT_DIR = (Path(__file__).resolve().parent / '../').resolve()
+_output_root = os.environ.get('OPENPCDET_OUTPUT_ROOT')
+if _output_root is None:
+    _ssd_mount = Path('/media/nogu/SSD-PHPU3A')
+    _ssd_output_root = Path('/media/nogu/SSD-PHPU3A/OpenPCDet/output')
+    cfg.OUTPUT_ROOT = _ssd_output_root if _ssd_mount.exists() else cfg.ROOT_DIR / 'output'
+else:
+    cfg.OUTPUT_ROOT = Path(_output_root).expanduser()
 cfg.LOCAL_RANK = 0

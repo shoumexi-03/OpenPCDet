@@ -194,25 +194,11 @@ MODEL:
         NMS_THRESH: 0.7
     ROI_GRID_POOL:
       FEATURES_SOURCE:
-      - x_conv2
       - x_conv3
       - x_conv4
       PRE_MLP: true
       GRID_SIZE: 6
       POOL_LAYERS:
-        x_conv2:
-          MLPS:
-          - - 32
-            - 32
-          QUERY_RANGES:
-          - - 4
-            - 4
-            - 4
-          POOL_RADIUS:
-          - 0.4
-          NSAMPLE:
-          - 16
-          POOL_METHOD: max_pool
         x_conv3:
           MLPS:
           - - 32

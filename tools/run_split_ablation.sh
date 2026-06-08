@@ -28,6 +28,7 @@ DEFAULT_BATCH=8
 DEFAULT_WORKERS=1
 DEFAULT_EPOCHS=80
 NUM_MEASURE_SAMPLES=50
+OUTPUT_ROOT="${OPENPCDET_OUTPUT_ROOT:-/media/nogu/SSD-PHPU3A/OpenPCDet/output}"
 
 declare -A CFGS
 CFGS["1_2"]="cfgs/custom_models/master_thesis/proposed/ablation_split/voxel_rcnn_2inputs_split_1_2.yaml"
@@ -120,7 +121,7 @@ for sp in "${SPLITS[@]}"; do
     
     # --- 計測フェーズ ---
     if ! $TRAIN_ONLY; then
-        OUTPUT_DIR="ablation_results"
+        OUTPUT_DIR="${OUTPUT_ROOT}/ablation_results"
         mkdir -p "$OUTPUT_DIR"
         TIMESTAMP=$(date +%Y%m%d%H%M%S)
         OUTPUT_FILE="${OUTPUT_DIR}/transfer_size_split_${sp}_${TIMESTAMP}.csv"

@@ -50,7 +50,7 @@ def main():
     else:
         args.batch_size = args.batch_size // (1 if not dist_test else torch.cuda.device_count())
 
-    output_dir = cfg.ROOT_DIR / 'output' / cfg.EXP_GROUP_PATH / cfg.TAG / args.extra_tag
+    output_dir = cfg.OUTPUT_ROOT / cfg.EXP_GROUP_PATH / cfg.TAG / args.extra_tag
     timestamp = datetime.datetime.now().strftime('%Y%m%d%H%M')
     final_output_dir = output_dir / 'eval' / timestamp
     final_output_dir.mkdir(parents=True, exist_ok=True)

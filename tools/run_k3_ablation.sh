@@ -9,6 +9,7 @@ cd "$BASE_DIR"
 BATCH_SIZE=8
 EPOCHS=80
 WORKERS=1
+OUTPUT_ROOT="${OPENPCDET_OUTPUT_ROOT:-/media/nogu/SSD-PHPU3A/OpenPCDet/output}"
 
 # Configs to run
 CONFIGS=(
@@ -25,7 +26,8 @@ echo "Epochs: $EPOCHS"
 echo "============================================"
 
 # Log directories
-mkdir -p ablation_k3_logs
+LOG_DIR="${OUTPUT_ROOT}/ablation_k3_logs"
+mkdir -p "$LOG_DIR"
 
 for cfg in "${CONFIGS[@]}"; do
     echo "=========================================================="
@@ -41,7 +43,7 @@ for cfg in "${CONFIGS[@]}"; do
         --cfg_file "tools/$cfg" \
         --batch_size $BATCH_SIZE \
         --workers $WORKERS \
-        --epochs $EPOCHS 2>&1 | tee "ablation_k3_logs/$log_name"
+        --epochs $EPOCHS 2>&1 | tee "$LOG_DIR/$log_name"
     
     echo "Finished training for $cfg"
     echo ""

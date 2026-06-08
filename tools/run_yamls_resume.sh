@@ -20,6 +20,7 @@ DEFAULT_WORKERS=1
 DEFAULT_EPOCHS=80 #100
 DEFAULT_SEED=4
 DEFAULT_MAX_CKPT_SAVE_NUM=5
+OUTPUT_ROOT="${OPENPCDET_OUTPUT_ROOT:-/media/nogu/SSD-PHPU3A/OpenPCDet/output}"
 # Ensure Python's hash seed is set before launching python processes.
 # If the user already exported PYTHONHASHSEED externally, keep it; otherwise set to DEFAULT_SEED.
 export PYTHONHASHSEED=${PYTHONHASHSEED:-$DEFAULT_SEED}
@@ -55,10 +56,10 @@ for cfg in "$@"; do
       cfg_basename=$(basename "$cfg")
       cfg_no_ext="${cfg_basename%.*}"
 
-      # find files named as the config basename without extension under project root output/ and choose the latest
-      resume_info=$(find "/home/nogu/OpenPCDet/output" -type d -name "$cfg_no_ext" -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 || true)
+      # find files named as the config basename without extension under output root and choose the latest
+      resume_info=$(find "$OUTPUT_ROOT" -type d -name "$cfg_no_ext" -printf '%T@ %p\n' 2>/dev/null | sort -n | tail -n 1 || true)
       if [ -z "$resume_info" ]; then
-        echo "Could not find previous train directory containing $cfg_no_ext under /home/nogu/OpenPCDet/output/." >&2
+        echo "Could not find previous train directory containing $cfg_no_ext under $OUTPUT_ROOT." >&2
         echo "Cannot resume automatically. Exiting attempts for this config."
         break
       fi
