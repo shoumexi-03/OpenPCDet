@@ -18,8 +18,8 @@ cd "$BASE_DIR"
 DEFAULT_BATCH=8 #16
 DEFAULT_WORKERS=1
 DEFAULT_EPOCHS=80 #100
-DEFAULT_SEED=4
-DEFAULT_MAX_CKPT_SAVE_NUM=5
+DEFAULT_SEED=1
+DEFAULT_MAX_CKPT_SAVE_NUM=30
 OUTPUT_ROOT="${OPENPCDET_OUTPUT_ROOT:-/media/nogu/SSD-PHPU3A/OpenPCDet/output}"
 # Ensure Python's hash seed is set before launching python processes.
 # If the user already exported PYTHONHASHSEED externally, keep it; otherwise set to DEFAULT_SEED.
